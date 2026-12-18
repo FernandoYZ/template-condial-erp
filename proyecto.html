@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ficha técnica · Condial ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body class="min-h-screen font-sans">
+  <div class="app-backdrop"></div>
+  <div id="topbar"></div>
+
+  <main class="mx-auto max-w-[1400px] px-5 lg:px-8 py-8 space-y-6">
+    <div id="project-nav"></div>
+
+    <div id="skeleton" class="space-y-6" aria-busy="true" aria-label="Cargando proyecto"></div>
+
+    <div id="content" class="hidden space-y-6">
+    <!-- Header -->
+    <section class="card p-6">
+      <div class="flex flex-col lg:flex-row lg:items-center gap-5">
+        <div id="logo" class="grid place-items-center size-16 shrink-0 rounded-2xl bg-brand-50 border border-brand-100 text-xl font-semibold text-brand-700"></div>
+        <div class="flex-1 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="badge-sector" class="text-[11px] font-medium px-2 py-0.5 rounded-full"></span>
+            <span id="badge-status" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700"></span>
+            <span id="badge-code" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-ink-100 text-ink-600"></span>
+          </div>
+          <h1 id="alias" class="mt-2 text-[26px] font-semibold tracking-tight"></h1>
+          <p id="entity" class="text-sm text-ink-500"></p>
+        </div>
+        <a id="btn-pi" class="h-10 px-4 rounded-xl bg-white border border-ink-200 hover:border-ink-300 text-sm font-medium flex items-center gap-2 transition self-start lg:self-center">
+          <iconify-icon icon="solar:chart-square-linear" class="text-lg text-ink-500"></iconify-icon> Ver PI
+        </a>
+      </div>
+    </section>
+
+    <!-- Amounts -->
+    <section id="amounts" class="grid grid-cols-2 lg:grid-cols-4 gap-4"></section>
+
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+      <div class="xl:col-span-2 space-y-6">
+        <!-- Intro -->
+        <section class="card p-6">
+          <h2 class="text-base font-semibold tracking-tight">Introducción</h2>
+          <p id="intro" class="mt-3 text-sm leading-relaxed text-ink-600"></p>
+          <div class="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="rounded-2xl bg-ink-50 p-4">
+              <iconify-icon icon="solar:map-point-linear" class="text-lg text-brand-500"></iconify-icon>
+              <p class="mt-2 text-[11px] text-ink-500">Ubicación</p>
+              <p id="location" class="text-sm font-medium"></p>
+            </div>
+            <div class="rounded-2xl bg-ink-50 p-4">
+              <iconify-icon icon="solar:calendar-linear" class="text-lg text-brand-500"></iconify-icon>
+              <p class="mt-2 text-[11px] text-ink-500">Plazo de ejecución</p>
+              <p id="term" class="text-sm font-medium"></p>
+            </div>
+            <div class="rounded-2xl bg-ink-50 p-4">
+              <iconify-icon icon="solar:scale-linear" class="text-lg text-brand-500"></iconify-icon>
+              <p class="mt-2 text-[11px] text-ink-500">Marco legal</p>
+              <p id="law" class="text-sm font-medium"></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Technical sheet -->
+        <section class="card p-6">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-semibold tracking-tight">Ficha técnica</h2>
+            <button class="text-xs font-medium text-ink-500 hover:text-ink-900 flex items-center gap-1">
+              <iconify-icon icon="solar:printer-minimalistic-linear" class="text-base"></iconify-icon> Imprimir
+            </button>
+          </div>
+          <div id="sheet" class="mt-5 grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-8"></div>
+        </section>
+      </div>
+
+      <div class="space-y-6">
+        <!-- Progress -->
+        <section class="card p-6">
+          <h2 class="text-base font-semibold tracking-tight">Avance de la obra</h2>
+          <div class="mt-5 flex items-center gap-5">
+            <div id="progress-ring" class="ring-progress" style="--size: 6rem">
+              <span id="progress-value" class="text-xl font-semibold"></span>
+            </div>
+            <div class="space-y-2 text-sm">
+              <p class="text-ink-500 text-xs">Inicio de obra</p>
+              <p id="start-date" class="font-medium -mt-1.5"></p>
+              <p class="text-ink-500 text-xs">Fecha de contrato</p>
+              <p id="contract-date" class="font-medium -mt-1.5"></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Team -->
+        <section class="card p-6">
+          <h2 class="text-base font-semibold tracking-tight">Equipo responsable</h2>
+          <ul id="team" class="mt-4 space-y-3"></ul>
+        </section>
+
+        <!-- Documents (docs_proyectos) -->
+        <section class="card p-6">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-semibold tracking-tight">Documentos</h2>
+            <button class="size-8 grid place-items-center rounded-lg hover:bg-ink-50 text-ink-500" aria-label="Subir documento">
+              <iconify-icon icon="solar:upload-minimalistic-linear" class="text-lg"></iconify-icon>
+            </button>
+          </div>
+          <ul class="mt-4 space-y-2">
+            <li class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-ink-50">
+              <span class="grid place-items-center size-9 rounded-lg bg-rose-50 text-rose-600"><iconify-icon icon="solar:file-text-linear" class="text-lg"></iconify-icon></span>
+              <div class="min-w-0 flex-1"><p class="text-sm font-medium truncate">Contrato de obra.pdf</p><p class="text-[11px] text-ink-500">Contrato · 2.4 MB</p></div>
+              <iconify-icon icon="solar:download-minimalistic-linear" class="text-ink-400"></iconify-icon>
+            </li>
+            <li class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-ink-50">
+              <span class="grid place-items-center size-9 rounded-lg bg-rose-50 text-rose-600"><iconify-icon icon="solar:file-text-linear" class="text-lg"></iconify-icon></span>
+              <div class="min-w-0 flex-1"><p class="text-sm font-medium truncate">Expediente técnico.pdf</p><p class="text-[11px] text-ink-500">Expediente · 18.7 MB</p></div>
+              <iconify-icon icon="solar:download-minimalistic-linear" class="text-ink-400"></iconify-icon>
+            </li>
+            <li class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-ink-50">
+              <span class="grid place-items-center size-9 rounded-lg bg-emerald-50 text-emerald-600"><iconify-icon icon="solar:document-linear" class="text-lg"></iconify-icon></span>
+              <div class="min-w-0 flex-1"><p class="text-sm font-medium truncate">Carta fianza de fiel cumplimiento.pdf</p><p class="text-[11px] text-ink-500">Garantía · vence 24 ago. 2026</p></div>
+              <iconify-icon icon="solar:download-minimalistic-linear" class="text-ink-400"></iconify-icon>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </div>
+    </div>
+  </main>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    const C = window.CONDIAL;
+    const p = C.getProject(C.projectIdFromUrl());
+    const $ = (id) => document.getElementById(id);
+
+    C.renderTopbar('projects');
+    C.renderProjectNav(p, 'sheet');
+    document.title = `${p.alias} · Condial ERP`;
+
+    $('logo').textContent = C.initials(p.alias);
+    $('alias').textContent = p.alias;
+    $('entity').textContent = p.entity;
+    $('badge-code').textContent = p.code;
+    $('badge-status').textContent = p.status;
+    $('badge-sector').textContent = p.sector === 'estado' ? 'Proyecto del Estado' : 'Proyecto particular';
+    $('badge-sector').className += p.sector === 'estado' ? ' bg-brand-50 text-brand-700' : ' bg-ink-900 text-white';
+    $('btn-pi').href = `pi.html?id=${p.id}`;
+
+    // Amounts
+    const piTotals = C.piTotals(C.buildPi(p));
+    const amounts = [
+      { label: 'Monto adjudicado', value: C.money(p.awardedAmount), icon: 'solar:hand-money-linear', strong: true },
+      { label: 'Costo directo', value: C.money(p.directCost), icon: 'solar:calculator-linear' },
+      { label: 'Ejecutado a la fecha', value: C.money(p.executed), icon: 'solar:graph-up-linear' },
+      { label: 'Saldo disponible del PI', value: p.directCost ? C.money(piTotals.balance) : 'Por definir', icon: 'solar:safe-square-linear' },
+    ];
+    $('amounts').innerHTML = amounts
+      .map(
+        (a) => `
+      <article class="${a.strong ? 'bg-ink-900 text-white border-ink-900' : 'card'} rounded-[1.125rem] border p-5">
+        <div class="flex items-center gap-2 text-xs ${a.strong ? 'text-white/60' : 'text-ink-500'}">
+          <iconify-icon icon="${a.icon}" class="text-base ${a.strong ? 'text-brand-400' : 'text-brand-500'}"></iconify-icon>${a.label}
+        </div>
+        <p class="mt-3 text-xl font-semibold tracking-tight">${a.value}</p>
+      </article>`
+      )
+      .join('');
+
+    // Intro
+    $('intro').textContent =
+      `${p.name}. Proyecto ejecutado por ${p.contractor} bajo la modalidad de ${p.process.toLowerCase()}, ` +
+      `para ${p.entity}. Esta ficha concentra la información contractual, financiera y del equipo responsable, ` +
+      `y sirve como punto de partida para consultar el Presupuesto Interno y registrar requerimientos.`;
+    $('location').textContent = p.location;
+    $('term').textContent = p.term;
+    $('law').textContent = p.law;
+
+    // Technical sheet groups (fields from legacy `proyectos` table)
+    const groups = [
+      {
+        title: 'Contrato', icon: 'solar:document-text-linear',
+        rows: [
+          ['Código de obra', p.code],
+          ['Proceso de selección', p.process],
+          ['N.º de contrato', p.contractNo],
+          ['Fecha de contrato', C.date(p.contractDate)],
+          ['Plazo de ejecución', p.term],
+          ['Certificación ISO', p.iso],
+        ],
+      },
+      {
+        title: 'Entidad y contratista', icon: 'solar:buildings-linear',
+        rows: [
+          ['Entidad contratante', p.entity],
+          ['Contratista', p.contractor],
+          ['RUC contratista', p.contractorRuc],
+          ['Representante legal', p.legalRep],
+          ['Consorcio', p.consortium ? p.consortium.name : 'No'],
+        ],
+      },
+      {
+        title: 'Montos', icon: 'solar:wallet-linear',
+        rows: [
+          ['Valor adjudicado', C.money(p.awardedAmount)],
+          ['Costo directo', C.money(p.directCost)],
+          ['Expediente técnico', C.money(p.technicalFile)],
+          ['Garantía de fiel cumplimiento', C.money(p.performanceBond)],
+          ['Adelanto directo', C.money(p.directAdvance)],
+          ['Adelanto de materiales', C.money(p.materialsAdvance)],
+        ],
+      },
+      {
+        title: 'Datos bancarios', icon: 'solar:card-linear',
+        rows: [
+          ['Banco', p.bank],
+          ['CCI', p.cci],
+        ],
+      },
+    ];
+    $('sheet').innerHTML =
+      groups
+        .map(
+          (g) => `
+      <div>
+        <h3 class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-ink-400">
+          <iconify-icon icon="${g.icon}" class="text-base"></iconify-icon>${g.title}
+        </h3>
+        <dl class="mt-3 divide-y divide-ink-100">
+          ${g.rows
+            .map(
+              ([k, v]) => `
+            <div class="flex justify-between gap-4 py-2.5 text-sm">
+              <dt class="text-ink-500 shrink-0">${k}</dt>
+              <dd class="font-medium text-right">${C.escape(v)}</dd>
+            </div>`
+            )
+            .join('')}
+        </dl>
+      </div>`
+        )
+        .join('') +
+      (p.consortium
+        ? `
+      <div class="md:col-span-2">
+        <h3 class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-ink-400">
+          <iconify-icon icon="solar:users-group-rounded-linear" class="text-base"></iconify-icon>Participación en el consorcio
+        </h3>
+        <div class="mt-3 grid sm:grid-cols-2 gap-3">
+          ${p.consortium.partners
+            .map(
+              (m) => `
+            <div class="rounded-2xl border border-ink-100 p-4">
+              <div class="flex justify-between text-sm"><span class="font-medium">${C.escape(m.name)}</span><span class="font-semibold text-brand-600">${m.share}%</span></div>
+              <p class="text-[11px] text-ink-500 mt-0.5">RUC ${m.ruc}</p>
+              <div class="mt-3 h-1.5 rounded-full bg-ink-100"><div class="h-full rounded-full bg-brand-500" style="width:${m.share}%"></div></div>
+            </div>`
+            )
+            .join('')}
+        </div>
+      </div>`
+        : '');
+
+    // Progress
+    $('progress-ring').style.setProperty('--value', p.progress);
+    $('progress-value').textContent = `${p.progress}%`;
+    $('start-date').textContent = C.date(p.startDate);
+    $('contract-date').textContent = C.date(p.contractDate);
+
+    // Team
+    const team = [
+      ['Gerente de Obras', p.worksManager, 'solar:user-speak-rounded-linear'],
+      ['Residente de obra', p.resident, 'solar:shield-user-linear'],
+      ['Gerente de Portafolios', p.portfolioManager, 'solar:case-round-linear'],
+    ];
+    $('team').innerHTML = team
+      .map(
+        ([role, name, icon]) => `
+      <li class="flex items-center gap-3">
+        <span class="grid place-items-center size-10 rounded-full bg-ink-50 text-ink-600"><iconify-icon icon="${icon}" class="text-lg"></iconify-icon></span>
+        <div><p class="text-sm font-medium">${C.escape(name)}</p><p class="text-[11px] text-ink-500">${role}</p></div>
+      </li>`
+      )
+      .join('');
+
+    // Simulated load: skeleton first, then the content.
+    $('skeleton').innerHTML = `
+      <div class="card p-6 flex items-center gap-5">${C.sk('size-16 rounded-2xl')}<div class="flex-1 space-y-2.5">${C.sk('h-4 w-40')}${C.sk('h-6 w-72')}${C.sk('h-3.5 w-56')}</div></div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">${Array.from({ length: 4 }, () => `<div class="card p-5 space-y-3">${C.sk('h-3 w-24')}${C.sk('h-6 w-32')}</div>`).join('')}</div>
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-6"><div class="xl:col-span-2 card p-6 space-y-3">${C.sk('h-5 w-32')}${C.sk('h-3.5 w-full')}${C.sk('h-3.5 w-11/12')}${C.sk('h-3.5 w-4/5')}</div><div class="card p-6 space-y-3">${C.sk('h-5 w-36')}${C.sk('h-24 w-24 rounded-full')}</div></div>`;
+    C.latency().then(() => {
+      $('skeleton').remove();
+      $('content').classList.remove('hidden');
+      $('content').classList.add('fade-in');
+    });
+  </script>
+</body>
+</html>

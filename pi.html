@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Presupuesto Interno · Condial ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body class="min-h-screen font-sans">
+  <div class="app-backdrop"></div>
+  <div id="topbar"></div>
+
+  <main class="mx-auto max-w-[1400px] px-5 lg:px-8 py-8 space-y-6">
+    <div id="project-nav"></div>
+
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="text-sm text-ink-500" id="subtitle"></p>
+        <h1 class="mt-1 text-[26px] font-semibold tracking-tight">Presupuesto Interno (PI)</h1>
+        <p class="mt-1 text-sm text-ink-500">Un único PI por obra, organizado por códigos. El saldo se descuenta con cada orden aprobada.</p>
+      </div>
+      <div class="flex gap-2">
+        <button class="h-10 px-4 rounded-xl bg-white border border-ink-200 hover:border-ink-300 text-sm font-medium flex items-center gap-2">
+          <iconify-icon icon="solar:file-download-linear" class="text-lg text-emerald-600"></iconify-icon> Exportar Excel
+        </button>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <article class="card p-5">
+        <p class="text-xs text-ink-500">Presupuesto total</p>
+        <p id="sum-budget" class="mt-2 text-xl font-semibold tracking-tight"></p>
+      </article>
+      <article class="card p-5">
+        <p class="text-xs text-ink-500">Comprometido</p>
+        <p id="sum-committed" class="mt-2 text-xl font-semibold tracking-tight"></p>
+      </article>
+      <article class="card p-5">
+        <p class="text-xs text-ink-500">Saldo disponible</p>
+        <p id="sum-balance" class="mt-2 text-xl font-semibold tracking-tight text-emerald-600"></p>
+      </article>
+      <article class="card p-5 flex items-center justify-between">
+        <div>
+          <p class="text-xs text-ink-500">Ejecución</p>
+          <p class="mt-2 text-[11px] text-ink-500">Comprometido / total</p>
+        </div>
+        <div id="sum-ring" class="ring-progress"><span id="sum-pct" class="text-sm font-semibold"></span></div>
+      </article>
+    </section>
+
+    <!-- Tree table -->
+    <section class="card overflow-hidden">
+      <div class="flex flex-wrap items-center gap-3 justify-between p-4 border-b border-ink-100">
+        <label class="flex items-center gap-2 h-10 w-full sm:w-80 px-3 rounded-xl bg-ink-50 text-sm text-ink-500">
+          <iconify-icon icon="solar:magnifer-linear"></iconify-icon>
+          <input id="pi-search" class="bg-transparent outline-none w-full placeholder:text-ink-400" placeholder="Buscar código o partida" />
+        </label>
+        <div class="flex items-center gap-2 text-sm">
+          <button id="expand-all" class="h-9 px-3 rounded-lg hover:bg-ink-50 text-ink-600 flex items-center gap-1.5"><iconify-icon icon="solar:list-arrow-down-linear"></iconify-icon>Expandir</button>
+          <button id="collapse-all" class="h-9 px-3 rounded-lg hover:bg-ink-50 text-ink-600 flex items-center gap-1.5"><iconify-icon icon="solar:list-arrow-up-linear"></iconify-icon>Contraer</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-left text-[11px] uppercase tracking-wider text-ink-400 bg-ink-50/60">
+              <th class="font-medium px-4 py-3 w-[44%]">Código / Partida</th>
+              <th class="font-medium px-4 py-3">Und.</th>
+              <th class="font-medium px-4 py-3 text-right">Presupuesto</th>
+              <th class="font-medium px-4 py-3 text-right">Comprometido</th>
+              <th class="font-medium px-4 py-3 text-right">Saldo</th>
+              <th class="font-medium px-4 py-3 w-40">Uso</th>
+            </tr>
+          </thead>
+          <tbody id="pi-body" class="divide-y divide-ink-100"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    const C = window.CONDIAL;
+    const p = C.getProject(C.projectIdFromUrl());
+    const rows = C.buildPi(p);
+    const totals = C.piTotals(rows);
+    const $ = (id) => document.getElementById(id);
+
+    C.renderTopbar('projects');
+    C.renderProjectNav(p, 'pi');
+    $('subtitle').textContent = `${p.code} · ${p.alias}`;
+    $('sum-budget').textContent = C.money(totals.budget);
+    $('sum-committed').textContent = C.money(totals.committed);
+    $('sum-balance').textContent = C.money(totals.balance);
+    $('sum-ring').style.setProperty('--value', totals.pct);
+    $('sum-pct').textContent = `${totals.pct}%`;
+
+    const collapsed = new Set();
+
+    function isHidden(row) {
+      for (const code of collapsed) if (row.code.startsWith(code + '.')) return true;
+      return false;
+    }
+
+    function render() {
+      const term = $('pi-search').value.trim().toLowerCase();
+      const visible = term
+        ? rows.filter((r) => (r.code + ' ' + r.name).toLowerCase().includes(term))
+        : rows.filter((r) => !isHidden(r));
+
+      $('pi-body').innerHTML = visible
+        .map((r) => {
+          const used = r.budget ? Math.round(((r.budget - r.balance) / r.budget) * 100) : 0;
+          const barTone = used >= 90 ? 'bg-rose-500' : used >= 70 ? 'bg-amber-500' : 'bg-brand-500';
+          const isUtilities = r.code === 'U' || r.code.startsWith('U.');
+          return `
+          <tr class="pi-row ${r.isLeaf ? 'hover:bg-ink-50/60' : 'bg-white font-medium'} ${r.depth === 0 ? 'bg-ink-50/40' : ''}" data-collapsed="${collapsed.has(r.code)}">
+            <td class="px-4 py-2.5">
+              <div class="flex items-center gap-2" style="padding-left:${r.depth * 18}px">
+                ${
+                  r.isLeaf
+                    ? '<span class="size-5"></span>'
+                    : `<button class="size-5 grid place-items-center rounded hover:bg-ink-100 text-ink-400" data-toggle="${r.code}" aria-label="Expandir o contraer"><iconify-icon icon="solar:alt-arrow-down-linear" class="pi-chevron"></iconify-icon></button>`
+                }
+                <span class="font-mono text-[12px] ${r.isLeaf ? 'text-ink-500' : 'text-ink-700'}">${r.code}</span>
+                <span class="${r.depth === 0 ? 'uppercase tracking-wide text-[12px]' : ''}">${C.escape(r.name)}</span>
+                ${isUtilities && r.depth === 0 ? '<span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-brand-50 text-brand-700">Último ítem</span>' : ''}
+              </div>
+            </td>
+            <td class="px-4 py-2.5 text-ink-500">${r.unit || ''}</td>
+            <td class="px-4 py-2.5 text-right tabular-nums">${C.money(r.budget)}</td>
+            <td class="px-4 py-2.5 text-right tabular-nums text-ink-600">${C.money(r.budget - r.balance)}</td>
+            <td class="px-4 py-2.5 text-right tabular-nums ${r.isLeaf ? 'text-emerald-700' : ''}">${C.money(r.balance)}</td>
+            <td class="px-4 py-2.5">
+              <div class="flex items-center gap-2">
+                <div class="h-1.5 flex-1 rounded-full bg-ink-100 overflow-hidden"><div class="h-full rounded-full ${barTone}" style="width:${used}%"></div></div>
+                <span class="text-[11px] tabular-nums text-ink-500 w-8 text-right">${used}%</span>
+              </div>
+            </td>
+          </tr>`;
+        })
+        .join('');
+    }
+
+    $('pi-body').addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-toggle]');
+      if (!btn) return;
+      const code = btn.dataset.toggle;
+      collapsed.has(code) ? collapsed.delete(code) : collapsed.add(code);
+      render();
+    });
+    $('expand-all').addEventListener('click', () => { collapsed.clear(); render(); });
+    $('collapse-all').addEventListener('click', () => {
+      rows.filter((r) => !r.isLeaf && r.depth === 1).forEach((r) => collapsed.add(r.code));
+      render();
+    });
+    $('pi-search').addEventListener('input', render);
+
+    // Simulated load: skeleton rows first.
+    $('pi-body').innerHTML = Array.from({ length: 10 }, (_, i) =>
+      `<tr>${[`w-${[64, 56, 48, 40][i % 4]}`, 'w-8', 'w-24 ml-auto', 'w-24 ml-auto', 'w-24 ml-auto', 'w-28'].map((w) => `<td class="px-4 py-3.5">${C.sk('h-3.5 ' + w)}</td>`).join('')}</tr>`).join('');
+    C.latency().then(render);
+  </script>
+</body>
+</html>

@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orden · Condial ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body class="min-h-screen font-sans">
+  <div class="app-backdrop"></div>
+  <div id="topbar"></div>
+
+  <main class="mx-auto max-w-[1300px] px-5 lg:px-8 py-8 space-y-6">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <a href="ordenes.html#orders" class="inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-900"><iconify-icon icon="solar:arrow-left-linear"></iconify-icon> Órdenes</a>
+        <div class="mt-2 flex flex-wrap items-center gap-3">
+          <h1 id="title" class="text-[26px] font-semibold tracking-tight font-mono"></h1>
+          <span id="status" class="text-[12px] font-medium px-2.5 py-1 rounded-full"></span>
+        </div>
+        <p id="subtitle" class="mt-1 text-sm text-ink-500"></p>
+      </div>
+      <div class="flex items-center gap-2">
+        <label class="flex items-center gap-2 h-9 px-3 rounded-xl border border-dashed border-ink-300 text-[12px] text-ink-500" title="Solo para la demo: cambia el rol para recorrer el flujo">
+          Ver como <span class="text-[10px] px-1 rounded bg-ink-100">demo</span>
+          <select id="role" class="bg-transparent outline-none font-medium text-ink-800">
+            <option>Logística</option>
+            <option>Jefe/Gerente de Obra</option>
+            <option>Socio</option>
+            <option>Finanzas</option>
+          </select>
+        </label>
+        <button onclick="window.print()" class="h-9 px-3 rounded-xl bg-white border border-ink-200 hover:border-ink-300 text-sm font-medium flex items-center gap-1.5">
+          <iconify-icon icon="solar:printer-minimalistic-linear" class="text-base"></iconify-icon> Imprimir
+        </button>
+      </div>
+    </div>
+
+    <div id="skeleton" class="grid grid-cols-1 lg:grid-cols-3 gap-6"></div>
+
+    <div id="content" class="hidden space-y-6">
+      <div id="banner"></div>
+
+      <!-- Approval path -->
+      <section class="card p-6">
+        <h2 class="text-base font-semibold tracking-tight">Recorrido de aprobación</h2>
+        <ol id="path" class="mt-5 grid grid-cols-2 md:grid-cols-5 gap-3"></ol>
+        <div id="actions" class="mt-5"></div>
+      </section>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <div class="lg:col-span-2 space-y-6">
+          <!-- Items -->
+          <section class="card overflow-hidden">
+            <div class="p-6 pb-3 flex items-center justify-between">
+              <h2 class="text-base font-semibold tracking-tight">Detalle</h2>
+              <span id="lock" class="hidden text-[11px] font-medium px-2 py-1 rounded-full bg-ink-900 text-white flex items-center gap-1"><iconify-icon icon="solar:lock-keyhole-linear"></iconify-icon>Inmodificable</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead>
+                  <tr class="text-left text-[11px] uppercase tracking-wider text-ink-400 bg-ink-50/60">
+                    <th class="font-medium px-6 py-3">Producto / servicio</th>
+                    <th class="font-medium px-3 py-3">Código PI</th>
+                    <th class="font-medium px-3 py-3 text-right">Cantidad</th>
+                    <th class="font-medium px-3 py-3 text-right">P. unit.</th>
+                    <th class="font-medium px-6 py-3 text-right">Importe</th>
+                  </tr>
+                </thead>
+                <tbody id="lines" class="divide-y divide-ink-100"></tbody>
+                <tfoot id="totals" class="text-sm"></tfoot>
+              </table>
+            </div>
+          </section>
+
+          <!-- Quotes -->
+          <section class="card p-6">
+            <h2 class="text-base font-semibold tracking-tight">Cotizaciones (sustento)</h2>
+            <div id="quotes" class="mt-4 space-y-2"></div>
+            <div id="justification" class="mt-3"></div>
+          </section>
+        </div>
+
+        <aside class="space-y-6">
+          <section class="card p-6">
+            <h2 class="text-base font-semibold tracking-tight">Proveedor</h2>
+            <div id="supplier" class="mt-3 text-sm"></div>
+          </section>
+          <section class="card p-6">
+            <h2 class="text-base font-semibold tracking-tight">Datos de la orden</h2>
+            <dl id="data" class="mt-3 divide-y divide-ink-100 text-sm"></dl>
+          </section>
+          <section class="card p-6">
+            <h2 class="text-base font-semibold tracking-tight">Historial</h2>
+            <ol id="history" class="mt-4 space-y-4"></ol>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    const C = window.CONDIAL;
+    const $ = (id) => document.getElementById(id);
+    C.renderTopbar('orders');
+
+    const order = C.orderByCode(C.param('oc'));
+    if (!order) {
+      document.querySelector('main').innerHTML = '<div class="card p-10 text-center"><p class="font-medium">Orden no encontrada</p><a href="ordenes.html" class="text-sm text-brand-600">Volver a Órdenes</a></div>';
+      throw new Error('order not found');
+    }
+    const project = C.findProject(order.projectId);
+    const req = C.requestByCode(order.reqCode);
+    // Demo actor per role (who signs each decision).
+    const ACTOR = { 'Logística': 'Rosario Reynoso', 'Jefe/Gerente de Obra': 'Juan Velásquez', Socio: 'Fanny Aldazabal', Finanzas: 'Carlo Chávez' };
+
+    $('skeleton').innerHTML = `<div class="lg:col-span-3 card p-6 space-y-4">${C.sk('h-5 w-48')}<div class="grid grid-cols-5 gap-3">${Array.from({ length: 5 }, () => C.sk('h-16 rounded-2xl')).join('')}</div></div>
+      <div class="lg:col-span-2 card p-6 space-y-3">${Array.from({ length: 5 }, () => C.sk('h-4 w-full')).join('')}</div>
+      <div class="card p-6 space-y-3">${Array.from({ length: 4 }, () => C.sk('h-4 w-full')).join('')}</div>`;
+
+    // ---------- Approval path ----------
+    const STEPS = [
+      { key: 'Logística', label: 'Generada', done: (o) => o.status !== 'En preparación' },
+      { key: 'Logística', label: 'Autorización de Logística', pending: 'Pendiente de Logística' },
+      { key: 'Jefe/Gerente de Obra', label: 'Validación de Jefe/Gerente', pending: 'Pendiente de Jefe/Gerente' },
+      { key: 'Socio', label: 'Decisión del Socio', pending: 'Pendiente del socio' },
+      { key: 'Finanzas', label: 'Finanzas', pending: 'Aprobada por socio' },
+    ];
+    const ORDER = ['En preparación', 'Pendiente de Logística', 'Pendiente de Jefe/Gerente', 'Pendiente del socio', 'Aprobada por socio', 'En revisión de Finanzas', 'Pendiente de pago', 'Pagada'];
+
+    function stepState(i) {
+      if (i === 0) return order.status === 'En preparación' ? 'current' : 'done';
+      if (order.status === 'Rechazada') return i <= 2 ? 'done' : i === 3 ? 'rejected' : 'blocked';
+      const idx = ORDER.indexOf(order.status);
+      const stepIdx = ORDER.indexOf(STEPS[i].pending);
+      if (order.status === 'Pagada' && i === 4) return 'done';
+      return idx > stepIdx ? 'done' : idx === stepIdx ? 'current' : 'todo';
+    }
+
+    function lastEvent(stage, actionWords) {
+      return [...order.history].reverse().find((e) => e.stage === stage && actionWords.some((w) => e.action.includes(w)));
+    }
+
+    function renderPath() {
+      const events = [
+        order.history[0],
+        lastEvent('Logística', ['Autorizada']),
+        lastEvent('Jefe/Gerente de Obra', ['Validada']),
+        lastEvent('Socio', ['Aprobada', 'Rechazada']),
+        lastEvent('Finanzas', ['Pago']),
+      ];
+      $('path').innerHTML = STEPS.map((s, i) => {
+        const st = stepState(i);
+        const ev = st === 'done' || st === 'rejected' ? events[i] : null;
+        const tone = { done: 'border-emerald-200 bg-emerald-50/50', current: 'border-brand-300 bg-brand-50 shadow-soft', rejected: 'border-rose-200 bg-rose-50', todo: 'border-ink-100', blocked: 'border-ink-100 opacity-50' }[st];
+        const icon = { done: 'solar:check-circle-bold text-emerald-500', current: 'solar:clock-circle-bold text-brand-500', rejected: 'solar:close-circle-bold text-rose-500', todo: 'solar:record-linear text-ink-300', blocked: 'solar:forbidden-circle-linear text-ink-300' }[st].split(' ');
+        return `<li class="rounded-2xl border p-3 ${tone}">
+          <iconify-icon icon="${icon[0]}" class="text-xl ${icon[1]}"></iconify-icon>
+          <p class="mt-1.5 text-[13px] font-medium leading-snug">${s.label}</p>
+          <p class="text-[11px] text-ink-500 mt-0.5">${ev ? `${C.escape(ev.user)} · ${C.dateTime(ev.at)}` : st === 'current' ? 'En espera' : st === 'blocked' ? 'No llega' : '—'}</p>
+        </li>`;
+      }).join('');
+    }
+
+    // ---------- Actions per role and status ----------
+    function actionsFor(role) {
+      const s = order.status;
+      if (role === 'Logística' && s === 'En preparación') return [{ id: 'send', label: 'Enviar a autorización', tone: 'primary' }];
+      if (role === 'Logística' && s === 'Pendiente de Logística')
+        return [
+          { id: 'authorize', label: 'Autorizar orden', tone: 'primary', comment: 'optional' },
+          { id: 'return', label: 'Devolver a preparación', tone: 'ghost', comment: 'required' },
+        ];
+      if (role === 'Jefe/Gerente de Obra' && s === 'Pendiente de Jefe/Gerente')
+        return [
+          { id: 'validate', label: 'Validar orden', tone: 'primary', comment: 'optional' },
+          { id: 'observe', label: 'Devolver a Logística', tone: 'ghost', comment: 'required', proposal: true },
+        ];
+      if (role === 'Socio' && s === 'Pendiente del socio')
+        return [
+          { id: 'approve', label: 'Aprobar', tone: 'primary', comment: 'optional' },
+          { id: 'reject', label: 'Rechazar', tone: 'danger', comment: 'optional', commentLabel: 'Motivo del rechazo (opcional)' },
+        ];
+      return [];
+    }
+
+    const TRANSITIONS = {
+      send: { to: 'Pendiente de Logística', stage: 'Logística', action: 'Enviada a autorización', toast: 'Quedó pendiente de autorización de Logística.' },
+      authorize: { to: 'Pendiente de Jefe/Gerente', stage: 'Logística', action: 'Autorizada', toast: 'Pasó al Jefe/Gerente de Obra.' },
+      return: { to: 'En preparación', stage: 'Logística', action: 'Devuelta a preparación', toast: 'Volvió a preparación.' },
+      validate: { to: 'Pendiente del socio', stage: 'Jefe/Gerente de Obra', action: 'Validada', toast: 'Pasó al Socio para su decisión.' },
+      observe: { to: 'Pendiente de Logística', stage: 'Jefe/Gerente de Obra', action: 'Devuelta a Logística', toast: 'Volvió a Logística con observaciones.' },
+      approve: { to: 'Aprobada por socio', stage: 'Socio', action: 'Aprobada', toast: 'Aprobada: queda inmodificable y habilitada para Finanzas.' },
+      reject: { to: 'Rechazada', stage: 'Socio', action: 'Rechazada', toast: 'Rechazada: no llegará a Finanzas.' },
+    };
+
+    function waitingText(role) {
+      const s = order.status;
+      if (s === 'Rechazada') return '';
+      if (['Aprobada por socio', 'En revisión de Finanzas', 'Pendiente de pago'].includes(s)) return role === 'Finanzas' ? 'El módulo de Finanzas (registro del pago) estará en la siguiente fase.' : 'Esperando a Finanzas.';
+      if (s === 'Pagada') return '';
+      const who = { 'En preparación': 'Logística', 'Pendiente de Logística': 'Logística', 'Pendiente de Jefe/Gerente': 'el Jefe/Gerente de Obra', 'Pendiente del socio': 'el Socio' }[s];
+      return `Esperando a ${who}. Con el rol ${role} no hay acciones disponibles en esta etapa.`;
+    }
+
+    function renderActions() {
+      const role = $('role').value;
+      const acts = actionsFor(role);
+      if (!acts.length) {
+        const t = waitingText(role);
+        $('actions').innerHTML = t ? `<p class="text-[13px] text-ink-500 flex items-center gap-1.5"><iconify-icon icon="solar:info-circle-linear"></iconify-icon>${t}</p>` : '';
+        return;
+      }
+      $('actions').innerHTML = `
+        <div class="rounded-2xl bg-ink-50 p-4">
+          <p class="text-[13px] font-medium">Tu decisión como ${role}</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            ${acts
+              .map(
+                (a) => `<button data-act="${a.id}" class="h-10 px-4 rounded-xl text-sm font-medium transition ${
+                  a.tone === 'primary' ? 'bg-brand-500 hover:bg-brand-600 text-white' : a.tone === 'danger' ? 'bg-white border border-rose-200 text-rose-700 hover:bg-rose-50' : 'bg-white border border-ink-200 hover:border-ink-300'
+                }">${a.label}${a.proposal ? ' <span class="text-[10px] text-ink-400">(propuesta)</span>' : ''}</button>`
+              )
+              .join('')}
+          </div>
+          <div id="act-form" class="hidden mt-3"></div>
+        </div>`;
+    }
+
+    $('actions').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act]');
+      if (b) {
+        const act = actionsFor($('role').value).find((a) => a.id === b.dataset.act);
+        const form = $('act-form');
+        form.classList.remove('hidden');
+        form.innerHTML = `
+          <label class="label" for="act-comment">${act.commentLabel || (act.comment === 'required' ? 'Motivo (obligatorio)' : 'Comentario (opcional)')}</label>
+          <textarea id="act-comment" rows="2" class="field resize-none"></textarea>
+          <div class="mt-2 flex justify-end gap-2">
+            <button data-cancel class="h-9 px-3 rounded-lg text-sm text-ink-500 hover:bg-white">Cancelar</button>
+            <button data-confirm="${act.id}" class="h-9 px-4 rounded-lg text-sm font-medium ${act.tone === 'danger' ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-ink-900 hover:bg-ink-800 text-white'}">Confirmar: ${act.label.toLowerCase()}</button>
+          </div>`;
+        $('act-comment').focus();
+        return;
+      }
+      if (e.target.closest('[data-cancel]')) return $('act-form').classList.add('hidden');
+      const confirm = e.target.closest('[data-confirm]');
+      if (confirm) {
+        const act = actionsFor($('role').value).find((a) => a.id === confirm.dataset.confirm);
+        const comment = $('act-comment').value.trim();
+        if (act.comment === 'required' && !comment) {
+          $('act-comment').classList.add('is-invalid');
+          return C.toast('warning', 'Escribe el motivo para que el responsable sepa qué corregir.', 'Falta el motivo');
+        }
+        const t = TRANSITIONS[act.id];
+        order.status = t.to;
+        order.history.push({ stage: t.stage, action: t.action, user: ACTOR[$('role').value], at: new Date().toISOString(), comment });
+        C.persist();
+        C.toast(act.id === 'reject' ? 'warning' : 'success', t.toast, `${order.code} · ${t.action}`);
+        render();
+      }
+    });
+    $('role').addEventListener('change', renderActions);
+
+    // ---------- Static blocks ----------
+    function render() {
+      document.title = `${order.code} · Condial ERP`;
+      $('title').textContent = order.code;
+      $('status').className = `text-[12px] font-medium px-2.5 py-1 rounded-full ${C.statusStyle(order.status)}`;
+      $('status').textContent = order.status;
+      $('subtitle').innerHTML = `${order.type} · <a class="hover:text-brand-600" href="proyecto.html?id=${project.id}">${C.escape(project.alias)}</a> · requerimiento <span class="font-mono">${order.reqCode}</span>${req ? ` (${C.escape(req.requester)})` : ''}`;
+
+      const locked = ORDER.indexOf(order.status) >= ORDER.indexOf('Aprobada por socio');
+      $('lock').classList.toggle('hidden', !locked);
+      const rejection = order.status === 'Rechazada' ? lastEvent('Socio', ['Rechazada']) : null;
+      $('banner').innerHTML = locked
+        ? `<div class="rounded-2xl bg-ink-900 text-white p-4 flex items-start gap-3"><iconify-icon icon="solar:lock-keyhole-bold" class="text-xl text-brand-400 mt-0.5"></iconify-icon><div><p class="font-medium text-sm">Aprobada por el socio: esta orden ya no se puede modificar.</p><p class="text-[12px] text-white/60">Proveedor, importe y detalle quedan tal como se aprobaron. Cualquier corrección debe seguir el mecanismo que defina Condial.</p></div></div>`
+        : rejection
+          ? `<div class="rounded-2xl bg-rose-50 border border-rose-100 p-4 flex flex-wrap items-start gap-3"><iconify-icon icon="solar:close-circle-bold" class="text-xl text-rose-500 mt-0.5"></iconify-icon><div class="flex-1 min-w-[240px]"><p class="font-medium text-sm text-rose-900">Rechazada por ${C.escape(rejection.user)} el ${C.dateTime(rejection.at)}</p><p class="text-[13px] text-rose-800 mt-0.5">${rejection.comment ? `Motivo: ${C.escape(rejection.comment)}` : 'Sin motivo registrado.'}</p><p class="text-[11px] text-rose-700/80 mt-1">No llega a Finanzas. Los ítems vuelven a quedar pendientes en el requerimiento; la decisión se conserva en el historial.</p></div>${req ? `<a href="orden-nueva.html?req=${req.code}" class="h-9 px-3 rounded-lg bg-white border border-rose-200 text-rose-700 text-[13px] font-medium flex items-center gap-1.5 hover:bg-rose-100"><iconify-icon icon="solar:document-add-linear"></iconify-icon>Generar nueva orden</a>` : ''}</div>`
+          : '';
+
+      const totals = C.orderTotals(order);
+      $('lines').innerHTML = order.lines
+        .map(
+          (l) => `<tr>
+            <td class="px-6 py-3">${C.escape(l.product)}</td>
+            <td class="px-3 py-3 font-mono text-[12px] text-ink-600">${l.code}</td>
+            <td class="px-3 py-3 text-right tabular-nums">${l.qty} ${l.unit}</td>
+            <td class="px-3 py-3 text-right tabular-nums">${C.money(l.price)}</td>
+            <td class="px-6 py-3 text-right tabular-nums">${C.money(l.qty * l.price)}</td>
+          </tr>`
+        )
+        .join('');
+      $('totals').innerHTML = `
+        <tr class="border-t border-ink-200"><td colspan="4" class="px-6 pt-3 text-right text-ink-500">Subtotal</td><td class="px-6 pt-3 text-right tabular-nums">${C.money(totals.subtotal)}</td></tr>
+        <tr><td colspan="4" class="px-6 py-1 text-right text-ink-500">IGV ${order.includesIgv ? '(incluido)' : ''}</td><td class="px-6 py-1 text-right tabular-nums">${C.money(totals.igv)}</td></tr>
+        <tr><td colspan="4" class="px-6 pb-4 text-right font-medium">Total</td><td class="px-6 pb-4 text-right text-lg font-semibold tabular-nums">${C.money(totals.total)}</td></tr>`;
+
+      $('quotes').innerHTML = order.quotes.length
+        ? order.quotes
+            .map((q, i) => {
+              const total = order.lines.reduce((s, l) => s + l.qty * (Number(q.prices[l.lineId]) || 0), 0);
+              const sel = i === order.selectedQuote;
+              return `<div class="flex items-center gap-3 rounded-xl border ${sel ? 'border-brand-200 bg-brand-50/60' : 'border-ink-100'} px-3 py-2.5">
+                <iconify-icon icon="${sel ? 'solar:check-circle-bold' : 'solar:record-linear'}" class="${sel ? 'text-brand-500' : 'text-ink-300'} text-lg"></iconify-icon>
+                <div class="min-w-0 flex-1"><p class="text-[13px] font-medium truncate">${C.escape(C.supplier(q.supplierId)?.name || '—')}</p><p class="text-[11px] text-ink-500">${C.date(q.date)}${q.validity ? ` · vigente hasta ${C.date(q.validity)}` : ''}${q.conditions ? ` · ${C.escape(q.conditions)}` : ''}</p></div>
+                ${q.file ? `<span class="text-[11px] text-ink-500 flex items-center gap-1"><iconify-icon icon="solar:paperclip-linear"></iconify-icon>${C.escape(q.file)}</span>` : ''}
+                <span class="text-[13px] font-semibold tabular-nums">${C.money(total)}</span>
+              </div>`;
+            })
+            .join('')
+        : '<p class="text-sm text-ink-500">Sin cotizaciones registradas.</p>';
+      $('justification').innerHTML = order.justification ? `<p class="text-[12px] text-ink-600 rounded-xl bg-ink-50 p-3"><b class="font-medium">Sustento de la selección:</b> ${C.escape(order.justification)}</p>` : '';
+
+      const sup = C.supplier(order.supplierId);
+      const acc = sup && order.accountIndex != null ? sup.accounts[order.accountIndex] : null;
+      $('supplier').innerHTML = sup
+        ? `<p class="font-medium">${C.escape(sup.name)}</p><p class="text-[12px] text-ink-500">${sup.doc}${sup.active ? '' : ' · <span class="text-rose-600">inactivo</span>'}</p>
+           <div class="mt-3 rounded-xl bg-ink-50 p-3 text-[12px]">${acc ? `<p class="font-medium">${C.escape(acc.bank)} · ${acc.currency}</p><p class="text-ink-500">Cuenta ${C.escape(acc.number)}</p><p class="text-ink-500">${acc.cci ? `CCI ${acc.cci}` : 'Sin CCI'}</p>` : '<p class="text-ink-500">Sin cuenta asignada</p>'}</div>`
+        : '—';
+
+      $('data').innerHTML = [
+        ['Fecha', C.date(order.date)],
+        ['Forma de pago', order.payment],
+        ['Comprobante', order.receipt],
+        ['Entrega', `${C.date(order.deliveryDate)}`],
+        ['Lugar', order.deliveryPlace],
+        ['Atención', order.attention],
+        ['Referencia', order.reference || '—'],
+      ]
+        .map(([k, v]) => `<div class="flex justify-between gap-4 py-2"><dt class="text-ink-500 shrink-0">${k}</dt><dd class="font-medium text-right">${C.escape(v)}</dd></div>`)
+        .join('');
+
+      $('history').innerHTML = [...order.history]
+        .reverse()
+        .map((e) => {
+          const bad = /Rechazada|Devuelta/.test(e.action);
+          return `<li class="flex gap-3">
+            <span class="mt-1 size-2 rounded-full shrink-0 ${bad ? 'bg-rose-500' : 'bg-brand-500'}"></span>
+            <div class="min-w-0"><p class="text-[13px]"><span class="font-medium">${C.escape(e.action)}</span> · ${C.escape(e.stage)}</p>
+            <p class="text-[11px] text-ink-500">${C.escape(e.user)} · ${C.dateTime(e.at)}</p>
+            ${e.comment ? `<p class="mt-1 text-[12px] text-ink-600 rounded-lg bg-ink-50 px-2.5 py-1.5">${C.escape(e.comment)}</p>` : ''}</div>
+          </li>`;
+        })
+        .join('');
+
+      renderPath();
+      renderActions();
+    }
+
+    C.latency().then(() => {
+      $('skeleton').remove();
+      $('content').classList.remove('hidden');
+      $('content').classList.add('fade-in');
+      render();
+    });
+  </script>
+</body>
+</html>

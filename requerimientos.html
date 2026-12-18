@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Requerimientos · Condial ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body class="min-h-screen font-sans">
+  <div class="app-backdrop"></div>
+  <div id="topbar"></div>
+
+  <main class="mx-auto max-w-[1400px] px-5 lg:px-8 py-8 space-y-6">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 class="text-[26px] font-semibold tracking-tight">Requerimientos</h1>
+        <p class="mt-1 text-sm text-ink-500">Todo lo solicitado en las obras y en qué etapa del flujo está.</p>
+      </div>
+      <a href="requerimiento.html" class="h-10 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium flex items-center gap-2 transition">
+        <iconify-icon icon="solar:add-circle-linear" class="text-lg"></iconify-icon> Nuevo requerimiento
+      </a>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="segmented" id="stage-filter"></div>
+      <label class="flex items-center gap-2 h-10 w-full sm:w-72 px-3 rounded-xl bg-white border border-ink-200 text-sm text-ink-500 sm:ml-auto">
+        <iconify-icon icon="solar:magnifer-linear"></iconify-icon>
+        <input id="search" class="bg-transparent outline-none w-full placeholder:text-ink-400" placeholder="Buscar por código, obra o detalle" />
+      </label>
+    </div>
+
+    <section class="card overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-left text-[11px] uppercase tracking-wider text-ink-400 bg-ink-50/60">
+              <th class="font-medium px-5 py-3">Código</th>
+              <th class="font-medium px-5 py-3">Obra</th>
+              <th class="font-medium px-5 py-3">Detalle</th>
+              <th class="font-medium px-5 py-3">Solicitante</th>
+              <th class="font-medium px-5 py-3 text-right">Estimado</th>
+              <th class="font-medium px-5 py-3">Etapa</th>
+            </tr>
+          </thead>
+          <tbody id="rows" class="divide-y divide-ink-100"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    const C = window.CONDIAL;
+    const $ = (id) => document.getElementById(id);
+    C.renderTopbar('requests');
+
+    const created = C.param('created');
+    // Stage and amounts are derived: stage follows the requirement's orders.
+    const requests = C.requests
+      .map((r) => ({ ...r, stage: C.requestStage(r), items: r.lines ? r.lines.length : r.items, amount: r.lines ? C.requestAmount(r) : r.amount, isNew: r.code === created }))
+      .sort((a, b) => b.date.localeCompare(a.date) || b.code.localeCompare(a.code));
+
+    const stageStyle = {
+      Registrado: 'bg-ink-100 text-ink-600',
+      'Logística': 'bg-sky-50 text-sky-700',
+      'Jefe de Obra': 'bg-violet-50 text-violet-700',
+      Socio: 'bg-brand-50 text-brand-700',
+      Finanzas: 'bg-amber-50 text-amber-700',
+      Pagado: 'bg-emerald-50 text-emerald-700',
+      Rechazado: 'bg-rose-50 text-rose-700',
+    };
+
+    const filters = ['Todos', 'En proceso', 'Pagados', 'Rechazados'];
+    let filter = 'Todos';
+    $('stage-filter').innerHTML = filters.map((f) => `<button aria-selected="${f === filter}">${f}</button>`).join('');
+    $('stage-filter').addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      filter = btn.textContent;
+      $('stage-filter').querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', b === btn));
+      loadRows();
+    });
+
+    function matches(r) {
+      if (filter === 'En proceso' && ['Pagado', 'Rechazado'].includes(r.stage)) return false;
+      if (filter === 'Pagados' && r.stage !== 'Pagado') return false;
+      if (filter === 'Rechazados' && r.stage !== 'Rechazado') return false;
+      const term = $('search').value.trim().toLowerCase();
+      const p = C.findProject(r.projectId);
+      return !term || `${r.code} ${r.summary} ${p?.alias}`.toLowerCase().includes(term);
+    }
+
+    function skeletonRows(n = 5) {
+      return Array.from({ length: n }, () => `
+        <tr>${['w-20', 'w-32', 'w-56', 'w-24', 'w-20 ml-auto', 'w-20'].map((w) => `<td class="px-5 py-4">${C.sk('h-3.5 ' + w)}</td>`).join('')}</tr>`).join('');
+    }
+
+    function render() {
+      const items = requests.filter(matches);
+      $('rows').innerHTML = items.length
+        ? items
+            .map((r) => {
+              const p = C.findProject(r.projectId);
+              return `
+          <tr class="fade-in ${r.isNew ? 'bg-brand-50/50' : 'hover:bg-ink-50/60'}">
+            <td class="px-5 py-3.5 font-mono text-[13px] font-medium">${r.code}${C.ordersOf(r.code).length ? `<p class="font-sans text-[11px] font-normal text-ink-500">${C.ordersOf(r.code).map((o) => `<a class="hover:text-brand-600" href="orden.html?oc=${o.code}">${o.code}</a>`).join(', ')}</p>` : ''}${r.isNew ? ' <span class="ml-1 font-sans text-[10px] px-1.5 py-0.5 rounded bg-brand-500 text-white">Nuevo</span>' : ''}</td>
+            <td class="px-5 py-3.5"><a href="proyecto.html?id=${p.id}" class="hover:text-brand-600">${C.escape(p.alias)}</a><p class="text-[11px] text-ink-500">${C.date(r.date)}</p></td>
+            <td class="px-5 py-3.5"><p>${C.escape(r.summary)}</p><p class="text-[11px] text-ink-500">${r.type} · ${r.items} ${r.items === 1 ? 'ítem' : 'ítems'}</p></td>
+            <td class="px-5 py-3.5 text-ink-600">${C.escape(r.requester)}</td>
+            <td class="px-5 py-3.5 text-right tabular-nums">${C.money(r.amount)}</td>
+            <td class="px-5 py-3.5"><span class="text-[11px] font-medium px-2 py-1 rounded-full ${stageStyle[r.stage]}">${r.stage}</span></td>
+          </tr>`;
+            })
+            .join('')
+        : '<tr><td colspan="6" class="px-5 py-14 text-center text-ink-500">No hay requerimientos con este filtro.</td></tr>';
+    }
+
+    // Each filter change simulates a server round-trip (as HTMX would).
+    function loadRows() {
+      $('rows').innerHTML = skeletonRows();
+      C.latency(450).then(render);
+    }
+
+    let typing;
+    $('search').addEventListener('input', () => {
+      clearTimeout(typing);
+      typing = setTimeout(loadRows, 250);
+    });
+    loadRows();
+  </script>
+</body>
+</html>

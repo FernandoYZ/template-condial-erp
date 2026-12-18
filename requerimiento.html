@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nuevo requerimiento · Condial ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body class="min-h-screen font-sans">
+  <div class="app-backdrop"></div>
+  <div id="topbar"></div>
+
+  <main class="mx-auto max-w-[1200px] px-5 lg:px-8 py-8 space-y-6">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <a href="requerimientos.html" class="inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-900">
+          <iconify-icon icon="solar:arrow-left-linear"></iconify-icon> Requerimientos
+        </a>
+        <h1 class="mt-2 text-[26px] font-semibold tracking-tight">Nuevo requerimiento</h1>
+        <p class="mt-1 text-sm text-ink-500">Completa los pasos en orden. Al enviarlo pasa a Logística para cotizar y generar la orden.</p>
+      </div>
+      <span class="inline-flex items-center gap-2 h-9 px-3 rounded-xl bg-ink-900/[.04] text-sm">
+        <span class="text-ink-500">N.º</span><span class="font-mono font-medium" id="req-number"></span>
+        <span class="text-[11px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-medium">Borrador</span>
+      </span>
+    </div>
+
+    <!-- Stepper -->
+    <ol id="stepper" class="grid grid-cols-4 gap-2"></ol>
+
+    <!-- Skeleton while the form "loads" -->
+    <div id="skeleton" class="grid grid-cols-1 lg:grid-cols-3 gap-6" aria-busy="true" aria-label="Cargando formulario"></div>
+
+    <form id="req-form" class="hidden grid-cols-1 lg:grid-cols-3 gap-6 items-start" novalidate>
+      <div class="lg:col-span-2 space-y-6">
+        <!-- Step 1: project -->
+        <section class="card p-6" id="step-project">
+          <header class="flex items-start justify-between gap-4">
+            <div>
+              <h2 class="text-base font-semibold tracking-tight">1. ¿Para qué obra es?</h2>
+              <p class="text-xs text-ink-500 mt-0.5">Los códigos PI disponibles dependen de la obra elegida.</p>
+            </div>
+            <button type="button" id="change-project" class="hidden text-sm font-medium text-brand-600 hover:text-brand-700">Cambiar obra</button>
+          </header>
+          <div id="project-picker" class="mt-4"></div>
+          <div id="project-chosen" class="hidden mt-4 flex items-center gap-4 rounded-2xl bg-ink-50 p-4"></div>
+        </section>
+
+        <!-- Step 2: general data -->
+        <section class="card p-6 transition" id="step-data">
+          <h2 class="text-base font-semibold tracking-tight">2. ¿Qué necesitas y por qué?</h2>
+          <div class="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <span class="label">Tipo</span>
+              <div class="segmented w-full" id="f-type"></div>
+            </div>
+            <div>
+              <label class="label" for="f-class">Clasificación</label>
+              <select id="f-class" class="field"></select>
+            </div>
+            <div class="md:col-span-2">
+              <label class="label" for="f-reason">Sustento <span class="text-rose-500">*</span></label>
+              <textarea id="f-reason" rows="3" class="field resize-none" placeholder="Ej.: Cerco provisional para delimitar el frente de trabajo del sector norte."></textarea>
+              <p class="mt-1 text-[11px] text-ink-400">Explica para qué se usará. Lo leen Logística, el Jefe de Obra y el Socio.</p>
+            </div>
+            <div>
+              <label class="label" for="f-term">¿Para cuándo lo necesitas?</label>
+              <input id="f-term" type="date" class="field" />
+            </div>
+            <div>
+              <label class="label" for="f-receiver">¿Quién lo recibe en obra?</label>
+              <input id="f-receiver" class="field" placeholder="Nombre del responsable" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Step 3: items -->
+        <section class="card p-6 transition" id="step-items">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <h2 class="text-base font-semibold tracking-tight">3. Ítems y código PI</h2>
+              <p class="text-xs text-ink-500 mt-0.5">Escribe qué necesitas y te sugerimos el código PI según lo que se usó antes en la obra. Cada ítem descuenta del saldo de su código.</p>
+            </div>
+            <button type="button" id="add-line" class="shrink-0 h-9 px-3 rounded-xl bg-ink-900 hover:bg-ink-800 text-white text-sm font-medium flex items-center gap-1.5">
+              <iconify-icon icon="solar:add-circle-linear" class="text-lg"></iconify-icon> Agregar ítem
+            </button>
+          </div>
+          <div id="lines" class="mt-5 space-y-3"></div>
+        </section>
+      </div>
+
+      <!-- Step 4: review & send -->
+      <aside class="lg:sticky lg:top-24 space-y-4">
+        <section class="glass-strong rounded-3xl shadow-soft p-6">
+          <h2 class="text-base font-semibold tracking-tight">4. Revisa y envía</h2>
+          <dl class="mt-4 space-y-2.5 text-sm">
+            <div class="flex justify-between"><dt class="text-ink-500">Ítems</dt><dd id="s-items" class="font-medium">0</dd></div>
+            <div class="flex justify-between"><dt class="text-ink-500">Códigos PI</dt><dd id="s-codes" class="font-medium">0</dd></div>
+            <div class="flex justify-between items-baseline"><dt class="text-ink-500">Total estimado</dt><dd id="s-total" class="text-lg font-semibold tracking-tight">S/ 0.00</dd></div>
+          </dl>
+
+          <div id="impact-wrap" class="hidden mt-5 pt-5 border-t border-ink-200/70">
+            <p class="text-xs font-semibold uppercase tracking-wider text-ink-400">Saldo PI después del requerimiento</p>
+            <ul id="s-impact" class="mt-3 space-y-3"></ul>
+          </div>
+
+          <div id="blockers" class="mt-5 rounded-2xl bg-ink-50 p-4 text-[13px]"></div>
+
+          <div class="mt-4 grid gap-2">
+            <button type="submit" id="submit" class="h-11 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-medium flex items-center justify-center gap-2 transition">
+              <iconify-icon icon="solar:plain-2-linear" class="text-lg"></iconify-icon> Enviar a Logística
+            </button>
+            <button type="button" id="save-draft" class="h-11 rounded-xl bg-white border border-ink-200 hover:border-ink-300 font-medium text-sm">Guardar borrador</button>
+          </div>
+        </section>
+        <p class="px-2 text-[11px] text-ink-400 leading-relaxed">Después de enviarlo: Logística cotiza y genera la orden → el Jefe de Obra la valida → el Socio la aprueba → Finanzas registra el pago.</p>
+      </aside>
+    </form>
+  </main>
+
+  <datalist id="product-history"></datalist>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    const C = window.CONDIAL;
+    const $ = (id) => document.getElementById(id);
+    C.renderTopbar('requests');
+
+    const state = { project: C.findProject(C.projectIdFromUrl()), leaves: [], exceeded: new Set() };
+    let lineSeq = 0;
+
+    // ---------- Skeleton ----------
+    $('skeleton').innerHTML = `
+      <div class="lg:col-span-2 space-y-6">
+        <div class="card p-6 space-y-4">${C.sk('h-5 w-48')}${C.sk('h-11 w-full rounded-xl')}</div>
+        <div class="card p-6 space-y-4">${C.sk('h-5 w-56')}<div class="grid grid-cols-2 gap-4">${C.sk('h-11')}${C.sk('h-11')}</div>${C.sk('h-24 w-full rounded-xl')}</div>
+        <div class="card p-6 space-y-4">${C.sk('h-5 w-40')}${C.sk('h-28 w-full rounded-2xl')}</div>
+      </div>
+      <div class="card p-6 space-y-3 h-fit">${C.sk('h-5 w-32')}${C.sk('h-4 w-full')}${C.sk('h-4 w-4/5')}${C.sk('h-20 w-full rounded-2xl')}${C.sk('h-11 w-full rounded-xl')}</div>`;
+
+    // ---------- Stepper ----------
+    const steps = ['Obra', 'Datos', 'Ítems', 'Enviar'];
+    function renderStepper(status) {
+      const current = status.findIndex((ok) => !ok);
+      $('stepper').innerHTML = steps
+        .map((label, i) => {
+          const done = status[i];
+          const active = i === (current === -1 ? 3 : current);
+          return `
+          <li class="flex items-center gap-2.5 rounded-2xl px-3 py-2.5 border transition ${
+            active ? 'bg-white border-brand-200 shadow-soft' : done ? 'bg-white/60 border-ink-100' : 'border-transparent'
+          }">
+            <span class="grid place-items-center size-6 shrink-0 rounded-full text-xs font-semibold ${
+              done ? 'bg-emerald-500 text-white' : active ? 'bg-brand-500 text-white' : 'bg-ink-100 text-ink-500'
+            }">${done ? '<iconify-icon icon="solar:check-read-linear"></iconify-icon>' : i + 1}</span>
+            <span class="text-[13px] ${active ? 'font-medium text-ink-900' : 'text-ink-500'}">${label}</span>
+          </li>`;
+        })
+        .join('');
+    }
+
+    // ---------- Step 1: project ----------
+    const projectCombo = C.combobox($('project-picker'), {
+      placeholder: 'Busca la obra por nombre o código…',
+      items: C.projects.map((p) => ({
+        value: p.code,
+        label: p.alias,
+        sub: p.entity,
+        meta: p.sector === 'estado' ? 'Estado' : 'Particular',
+        id: p.id,
+      })),
+      onSelect: (it) => setProject(C.findProject(it.id)),
+    });
+
+    function setProject(project) {
+      const hadLines = document.querySelectorAll('[data-line]').length > 0;
+      const changed = state.project && project && state.project.id !== project.id;
+      state.project = project;
+      state.leaves = project ? C.buildPi(project).filter((r) => r.isLeaf) : [];
+      $('project-picker').classList.toggle('hidden', !!project);
+      $('project-chosen').classList.toggle('hidden', !project);
+      $('change-project').classList.toggle('hidden', !project);
+      if (project) {
+        history.replaceState(null, '', `?id=${project.id}${C.param('latency') != null ? '&latency=' + C.param('latency') : ''}`);
+        $('project-chosen').innerHTML = `
+          <span class="grid place-items-center size-11 shrink-0 rounded-xl bg-white border border-ink-200 text-sm font-semibold text-brand-700">${C.initials(project.alias)}</span>
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-medium">${C.escape(project.alias)} <span class="text-ink-400 font-normal">· ${C.escape(project.code)}</span></p>
+            <p class="text-[12px] text-ink-500 truncate">${C.escape(project.entity)}</p>
+          </div>
+          <div class="text-right">
+            <p class="text-[11px] text-ink-500">Saldo PI</p>
+            <p class="text-sm font-semibold">${project.directCost ? C.money(C.piTotals(C.buildPi(project)).balance) : 'Sin PI cargado'}</p>
+          </div>`;
+      }
+      // PI codes belong to one project only: rebuild every line.
+      if (changed && hadLines) {
+        $('lines').innerHTML = '';
+        addLine();
+        C.toast('info', 'Los ítems se reiniciaron porque los códigos PI pertenecen a la obra anterior.', 'Cambiaste de obra');
+      } else if (!document.querySelectorAll('[data-line]').length && project) {
+        addLine();
+      }
+      update();
+    }
+
+    $('change-project').addEventListener('click', () => {
+      $('project-picker').classList.remove('hidden');
+      $('project-chosen').classList.add('hidden');
+      projectCombo.input.value = '';
+      projectCombo.input.focus();
+    });
+
+    $('product-history').innerHTML = C.products
+      .filter((p) => p.active)
+      .map((p) => `<option value="${C.escape(p.name)}">${C.escape(p.category)} · ${p.unit}</option>`)
+      .join('');
+    // Catalog lookup by canonical name or any merged variant (alias).
+    const catalogMatch = (name) =>
+      name ? C.products.find((p) => p.active && [p.name, ...p.aliases].some((n) => C.norm(n) === C.norm(name))) || null : null;
+
+    // ---------- Step 2: data ----------
+    $('f-class').innerHTML = C.requestClasses.map((c) => `<option>${c}</option>`).join('');
+    $('f-type').innerHTML = C.requestTypes
+      .map((t, i) => `<button type="button" class="flex-1" aria-selected="${i === 0}">${t}</button>`)
+      .join('');
+    $('f-type').addEventListener('click', (event) => {
+      const btn = event.target.closest('button');
+      if (!btn) return;
+      $('f-type').querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', b === btn));
+    });
+    $('f-reason').addEventListener('input', update);
+
+    // ---------- Step 3: items ----------
+    const unitOptions = C.units.map((u) => `<option>${u}</option>`).join('');
+    const lineCombos = new Map();
+    const supplierCombos = new Map();
+    const supplierByDoc = new Map(C.suppliers.map((x) => [x.doc, x]));
+
+    function piItems() {
+      return state.leaves.map((r) => ({
+        value: r.code,
+        label: r.name,
+        meta: 'Saldo ' + C.money(r.balance),
+        metaClass: r.balance > 0 ? 'text-emerald-700' : 'text-rose-600',
+      }));
+    }
+
+    function addLine() {
+      const id = ++lineSeq;
+      $('lines').insertAdjacentHTML(
+        'beforeend',
+        `
+        <div class="rounded-2xl border border-ink-100 bg-white p-4 fade-in" data-line="${id}">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold text-ink-500">Ítem <span data-index></span></span>
+            <button type="button" data-remove class="size-8 grid place-items-center rounded-lg text-ink-400 hover:text-rose-600 hover:bg-rose-50" aria-label="Quitar ítem">
+              <iconify-icon icon="solar:trash-bin-minimalistic-linear" class="text-lg"></iconify-icon>
+            </button>
+          </div>
+          <div class="grid grid-cols-12 gap-3">
+            <div class="col-span-12">
+              <label class="label">¿Qué se necesita? <span class="text-rose-500">*</span></label>
+              <input class="field" data-product list="product-history" placeholder="Ej.: Cemento tipo MS, alambre negro N.º 16…" />
+              <p data-product-note class="hidden mt-1.5 text-[11px]"></p>
+            </div>
+            <div class="col-span-12">
+              <span class="label">Código PI <span class="text-rose-500">*</span></span>
+              <div data-pi></div>
+              <div data-suggest class="hidden"></div>
+              <p data-balance class="mt-1.5 text-[11px] text-ink-400">Elige una partida para ver su saldo disponible.</p>
+            </div>
+            <div class="col-span-12">
+              <span class="label">Proveedor sugerido <span class="font-normal text-ink-400">(opcional · Logística decide al cotizar)</span></span>
+              <div data-supplier></div>
+              <div data-sup-suggest class="hidden"></div>
+            </div>
+            <div class="col-span-4 md:col-span-3">
+              <label class="label">Cantidad</label>
+              <input type="number" min="0" step="0.01" class="field" data-qty value="1" />
+            </div>
+            <div class="col-span-4 md:col-span-3">
+              <label class="label">Unidad</label>
+              <select class="field" data-unit>${unitOptions}</select>
+            </div>
+            <div class="col-span-4 md:col-span-6">
+              <label class="label">Precio unit. est. (S/)</label>
+              <input type="number" min="0" step="0.01" class="field" data-price placeholder="0.00" />
+            </div>
+          </div>
+          <div class="mt-3 flex items-center justify-between">
+            <button type="button" data-more class="text-[12px] font-medium text-ink-500 hover:text-ink-900 flex items-center gap-1">
+              <iconify-icon icon="solar:alt-arrow-down-linear" data-more-icon class="transition"></iconify-icon> Más detalles (opcional)
+            </button>
+            <p class="text-sm"><span class="text-ink-500">Subtotal</span> <span data-subtotal class="font-semibold tabular-nums">S/ 0.00</span></p>
+          </div>
+          <div data-extra class="hidden mt-3 grid grid-cols-1 md:grid-cols-3 gap-3">
+            <input class="field" placeholder="Características / medida" />
+            <input class="field" placeholder="Marca sugerida" />
+            <input class="field" placeholder="Uso (frente o partida)" />
+          </div>
+        </div>`
+      );
+      const line = $('lines').lastElementChild;
+      const combo = C.combobox(line.querySelector('[data-pi]'), {
+        placeholder: 'Escribe el código (A.01…) o el nombre de la partida',
+        items: piItems(),
+        emptyText: 'Ningún código del PI de esta obra coincide',
+        onSelect: update,
+      });
+      lineCombos.set(String(id), combo);
+      supplierCombos.set(
+        String(id),
+        C.combobox(line.querySelector('[data-supplier]'), {
+          placeholder: 'Busca por razón social, RUC o DNI',
+          items: C.suppliers.filter((x) => x.active).map((x) => ({ value: x.doc, label: x.name, id: x.id })),
+          emptyText: '¿No está? Pide a Logística o al administrador que lo registre',
+          onSelect: update,
+        })
+      );
+      update();
+      return line;
+    }
+
+    // ---------- PI suggestion from history ----------
+    // Legacy data: every requirement line had a PI code, and the same product
+    // was imputed to more than one code, so we suggest (ranked) and never auto-assign.
+    const STOP = new Set(['DE', 'DEL', 'LA', 'LAS', 'LOS', 'EL', 'PARA', 'POR', 'CON', 'TIPO', 'SERVICIO', 'PAGO', 'UND', 'GLB']);
+    const norm = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+    const tokens = (text) => norm(text).split(' ').filter((t) => t && !STOP.has(t) && (t.length >= 3 || /\d/.test(t)));
+
+    function similarity(query, product) {
+      const q = tokens(query);
+      const h = tokens(product);
+      if (!q.length || !h.length) return 0;
+      const shared = q.filter((t) => h.some((x) => x.startsWith(t) || t.startsWith(x))).length;
+      return shared / Math.min(q.length, h.length);
+    }
+
+    function suggestFor(product, catalog) {
+      if (!state.project || tokens(product).length === 0) return { scope: null, items: [] };
+      if (catalog) product = catalog.name;
+      const matches = C.piHistory.filter((h) => similarity(product, h.product) >= 0.6 && state.leaves.some((r) => r.code === h.code));
+      const own = matches.filter((h) => h.projectId === state.project.id);
+      const pool = own.length ? own : matches;
+      const byCode = new Map();
+      pool.forEach((h) => {
+        const agg = byCode.get(h.code) || { code: h.code, count: 0, example: h.product, last: h.last };
+        agg.count += h.count;
+        if (h.last > agg.last) agg.last = h.last;
+        byCode.set(h.code, agg);
+      });
+      const items = [...byCode.values()].sort((a, b) => b.count - a.count).slice(0, 3);
+      if (!items.length && catalog?.piCode && state.leaves.some((r) => r.code === catalog.piCode)) {
+        return { scope: 'catalog', items: [{ code: catalog.piCode, count: 0, share: 100, fromCatalog: true }] };
+      }
+      const total = items.reduce((s, i) => s + i.count, 0);
+      items.forEach((i) => (i.share = Math.round((i.count / total) * 100)));
+      return { scope: own.length ? 'own' : 'other', items };
+    }
+
+    function renderSuggestion(l) {
+      const box = l.line.querySelector('[data-suggest]');
+      const { scope, items } = suggestFor(l.product, l.catalog);
+      const where = scope === 'own' ? 'en esta obra' : scope === 'catalog' ? 'del catálogo' : 'en otras obras';
+      const usage = (i) => (i.fromCatalog ? 'código habitual' : `${i.count} usos`);
+      const leafName = (code) => state.leaves.find((r) => r.code === code)?.name || '';
+      let key = '';
+      let html = '';
+      if (items.length && !l.code) {
+        key = 'pick:' + items.map((i) => i.code + i.count).join('|');
+        html = `
+          <div class="mt-2 rounded-xl border border-brand-100 bg-brand-50/60 p-3">
+            <p class="text-[11px] font-medium text-brand-800 flex items-center gap-1.5">
+              <iconify-icon icon="solar:history-linear" class="text-sm"></iconify-icon>${scope === 'catalog' ? 'Según el catálogo, este producto suele imputarse a:' : `Según el historial ${where}, este producto se imputó a:`}
+            </p>
+            <div class="mt-2 flex flex-col gap-1.5">
+              ${items
+                .map(
+                  (i, n) => `
+                <button type="button" data-use-code="${i.code}" class="group flex items-center gap-3 rounded-lg bg-white border ${n === 0 ? 'border-brand-200' : 'border-transparent'} hover:border-brand-300 px-3 py-2 text-left transition">
+                  <span class="font-mono text-[12px] text-ink-600">${i.code}</span>
+                  <span class="min-w-0 flex-1 text-[13px] truncate">${C.escape(leafName(i.code))}</span>
+                  <span class="text-[11px] text-ink-500 shrink-0">${i.fromCatalog ? 'Código habitual' : `${i.count} usos · ${i.share}%`}</span>
+                  <span class="text-[12px] font-medium text-brand-600 group-hover:text-brand-700 shrink-0">Usar</span>
+                </button>`
+                )
+                .join('')}
+            </div>
+          </div>`;
+      } else if (items.length && l.code === items[0].code) {
+        key = 'ok:' + l.code;
+        html = `<p class="mt-1.5 text-[11px] text-ink-500 flex items-center gap-1"><iconify-icon icon="solar:history-linear"></iconify-icon>Coincide con ${scope === 'catalog' ? 'el código habitual del catálogo' : `el historial ${where} (${items[0].count} usos)`}.</p>`;
+      } else if (items.length && l.code) {
+        const used = items.find((i) => i.code === l.code);
+        key = 'diff:' + l.code + items[0].code;
+        html = `<p class="mt-1.5 text-[11px] text-amber-700 flex flex-wrap items-center gap-1">
+            <iconify-icon icon="solar:history-linear"></iconify-icon>
+            ${used ? `Este código se usó ${used.count} veces para este producto, pero` : 'Poco habitual:'} lo usual ${where} es <b class="font-mono">${items[0].code}</b> (${usage(items[0])}).
+            <button type="button" data-use-code="${items[0].code}" class="font-medium underline underline-offset-2 hover:text-amber-900">Cambiar</button>
+          </p>`;
+      }
+      // Only touch the DOM when the suggestion changes, so a click is never lost to a re-render.
+      if (box.dataset.key === key) return;
+      box.dataset.key = key;
+      box.innerHTML = html;
+      box.classList.toggle('hidden', !html);
+    }
+
+    // ---------- Supplier suggestion from history ----------
+    const today = new Date();
+    function ago(iso) {
+      const days = Math.round((today - new Date(iso + 'T00:00:00')) / 86400000);
+      if (days < 1) return 'hoy';
+      if (days < 14) return `hace ${days} ${days === 1 ? 'día' : 'días'}`;
+      if (days < 60) return `hace ${Math.round(days / 7)} semanas`;
+      return `hace ${Math.round(days / 30)} meses`;
+    }
+
+    function suggestSuppliers(product) {
+      if (!state.project || tokens(product).length === 0) return { scope: null, items: [] };
+      const matches = C.supplierHistory.filter((h) => similarity(product, h.product) >= 0.6);
+      const own = matches.filter((h) => h.projectId === state.project.id);
+      const pool = own.length ? own : matches;
+      const bySupplier = new Map();
+      pool.forEach((h) => {
+        const agg = bySupplier.get(h.supplierId) || { supplier: C.suppliers.find((x) => x.id === h.supplierId), count: 0, last: '' };
+        agg.count += h.count;
+        if (h.last > agg.last) Object.assign(agg, { last: h.last, lastPrice: h.lastPrice, unit: h.unit });
+        bySupplier.set(h.supplierId, agg);
+      });
+      // Active suppliers first, then by number of purchases.
+      const items = [...bySupplier.values()]
+        .filter((i) => i.supplier)
+        .sort((a, b) => b.supplier.active - a.supplier.active || b.count - a.count)
+        .slice(0, 3);
+      return { scope: own.length ? 'own' : 'other', items };
+    }
+
+    function renderSupplierSuggestion(l) {
+      const box = l.line.querySelector('[data-sup-suggest]');
+      const { scope, items } = suggestSuppliers(l.catalog ? l.catalog.name : l.product);
+      const where = scope === 'own' ? 'en esta obra' : 'en otras obras';
+      let key = '';
+      let html = '';
+      if (items.length && !l.supplier) {
+        key = 'pick:' + items.map((i) => i.supplier.id + ':' + i.count).join('|');
+        html = `
+          <div class="mt-2 rounded-xl border border-ink-200 bg-ink-50/70 p-3">
+            <p class="text-[11px] font-medium text-ink-600 flex items-center gap-1.5">
+              <iconify-icon icon="solar:history-linear" class="text-sm"></iconify-icon>Proveedores que atendieron este producto ${where}:
+            </p>
+            <div class="mt-2 flex flex-col gap-1.5">
+              ${items
+                .map((i) =>
+                  i.supplier.active
+                    ? `<button type="button" data-use-supplier="${i.supplier.id}" class="group flex items-center gap-3 rounded-lg bg-white border border-transparent hover:border-ink-300 px-3 py-2 text-left transition">
+                        <span class="min-w-0 flex-1">
+                          <span class="block text-[13px] truncate">${C.escape(i.supplier.name)}</span>
+                          <span class="block text-[11px] text-ink-500">${i.count} ${i.count === 1 ? 'compra' : 'compras'} · último ${C.money(i.lastPrice)} / ${i.unit} · ${ago(i.last)}</span>
+                        </span>
+                        <span class="text-[12px] font-medium text-brand-600 group-hover:text-brand-700 shrink-0">Usar</span>
+                      </button>`
+                    : `<div class="flex items-center gap-3 rounded-lg px-3 py-2 opacity-60" title="Proveedor inactivo: no se puede seleccionar">
+                        <span class="min-w-0 flex-1">
+                          <span class="block text-[13px] truncate line-through">${C.escape(i.supplier.name)}</span>
+                          <span class="block text-[11px] text-ink-500">${i.count} compras · último ${C.money(i.lastPrice)} / ${i.unit} · ${ago(i.last)}</span>
+                        </span>
+                        <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-ink-200 text-ink-600 shrink-0">Inactivo</span>
+                      </div>`
+                )
+                .join('')}
+            </div>
+          </div>`;
+      } else if (l.supplier) {
+        const hit = items.find((i) => i.supplier.id === l.supplier.id);
+        key = 'sel:' + l.supplier.id + ':' + (hit ? hit.count : 0);
+        html = hit
+          ? `<p class="mt-1.5 text-[11px] text-ink-500 flex items-center gap-1"><iconify-icon icon="solar:history-linear"></iconify-icon>Atendió este producto ${hit.count} veces ${where} · último precio ${C.money(hit.lastPrice)} / ${hit.unit} (${ago(hit.last)}).</p>`
+          : `<p class="mt-1.5 text-[11px] text-ink-400 flex items-center gap-1"><iconify-icon icon="solar:info-circle-linear"></iconify-icon>Sin compras previas de este producto a este proveedor.</p>`;
+      }
+      if (box.dataset.key === key) return;
+      box.dataset.key = key;
+      box.innerHTML = html;
+      box.classList.toggle('hidden', !html);
+    }
+
+    function useSupplier(line, supplierId) {
+      const supplier = C.suppliers.find((x) => x.id === supplierId);
+      supplierCombos.get(line.dataset.line).set(supplier.doc);
+      const typed = line.querySelector('[data-product]').value;
+      const product = catalogMatch(typed)?.name || typed;
+      const hit = suggestSuppliers(product).items.find((i) => i.supplier.id === supplierId);
+      const price = line.querySelector('[data-price]');
+      // Prefill the estimate with the last price paid, only if the user left it empty.
+      if (hit && !Number(price.value)) {
+        price.value = hit.lastPrice;
+        const unit = line.querySelector('[data-unit]');
+        if ([...unit.options].some((o) => o.value === hit.unit)) unit.value = hit.unit;
+        C.toast('info', `Se tomó el último precio pagado (${C.money(hit.lastPrice)} / ${hit.unit}) como estimado. Puedes cambiarlo.`, 'Precio sugerido');
+      }
+      update();
+    }
+
+    function renderProductNote(l) {
+      const note = l.line.querySelector('[data-product-note]');
+      const catalogId = l.catalog ? String(l.catalog.id) : '';
+      // First time a line is recognized as a catalog product, take its unit.
+      if (catalogId && l.line.dataset.catalogId !== catalogId) l.line.querySelector('[data-unit]').value = l.catalog.unit;
+      l.line.dataset.catalogId = catalogId;
+      if (!l.product) {
+        note.classList.add('hidden');
+      } else if (!l.catalog) {
+        note.className = 'mt-1.5 text-[11px] text-brand-700 flex items-center gap-1.5';
+        note.innerHTML = '<span class="font-medium px-1.5 py-0.5 rounded bg-brand-50">Nuevo</span>No está en el catálogo: al enviar, el administrador lo revisará.';
+      } else if (C.norm(l.product) !== C.norm(l.catalog.name)) {
+        note.className = 'mt-1.5 text-[11px] text-ink-500 flex items-center gap-1';
+        note.innerHTML = `<iconify-icon icon="solar:check-circle-linear" class="text-emerald-500"></iconify-icon>Reconocido como <b class="font-medium text-ink-700">${C.escape(l.catalog.name)}</b> (${C.escape(l.catalog.category)})`;
+      } else {
+        note.className = 'mt-1.5 text-[11px] text-ink-500 flex items-center gap-1';
+        note.innerHTML = `<iconify-icon icon="solar:check-circle-linear" class="text-emerald-500"></iconify-icon>Del catálogo · ${C.escape(l.catalog.category)}`;
+      }
+    }
+
+    function lineData(line) {
+      const qty = Number(line.querySelector('[data-qty]').value) || 0;
+      const price = Number(line.querySelector('[data-price]').value) || 0;
+      return {
+        line,
+        code: lineCombos.get(line.dataset.line).value,
+        supplier: supplierByDoc.get(supplierCombos.get(line.dataset.line)?.value) || null,
+        product: line.querySelector('[data-product]').value.trim(),
+        catalog: catalogMatch(line.querySelector('[data-product]').value.trim()),
+        qty,
+        amount: qty * price,
+      };
+    }
+
+    $('lines').addEventListener('input', update);
+    $('lines').addEventListener('change', update);
+    $('lines').addEventListener('click', (event) => {
+      const more = event.target.closest('[data-more]');
+      if (more) {
+        const line = more.closest('[data-line]');
+        line.querySelector('[data-extra]').classList.toggle('hidden');
+        line.querySelector('[data-more-icon]').classList.toggle('rotate-180');
+        return;
+      }
+      const useSup = event.target.closest('[data-use-supplier]');
+      if (useSup) {
+        useSupplier(useSup.closest('[data-line]'), Number(useSup.dataset.useSupplier));
+        return;
+      }
+      const use = event.target.closest('[data-use-code]');
+      if (use) {
+        const line = use.closest('[data-line]');
+        lineCombos.get(line.dataset.line).set(use.dataset.useCode);
+        update();
+        return;
+      }
+      const remove = event.target.closest('[data-remove]');
+      if (!remove) return;
+      if (document.querySelectorAll('[data-line]').length === 1) {
+        C.toast('warning', 'El requerimiento necesita al menos un ítem.');
+        return;
+      }
+      const line = remove.closest('[data-line]');
+      lineCombos.delete(line.dataset.line);
+      supplierCombos.delete(line.dataset.line);
+      line.remove();
+      update();
+    });
+    $('add-line').addEventListener('click', () => {
+      const line = addLine();
+      line.querySelector('[data-product]').focus();
+    });
+
+    // Next correlative for the requirement code.
+    const reqCode = 'REQ-' + String(C.requests.map((r) => Number(r.code.split('-')[1])).reduce((a, b) => Math.max(a, b), 0) + 1).padStart(4, '0');
+    $('req-number').textContent = reqCode;
+
+    // ---------- Validation & summary ----------
+    function validate() {
+      const lines = [...document.querySelectorAll('[data-line]')].map(lineData);
+      const missing = [];
+      if (!state.project) missing.push('Elegir la obra');
+      if (!$('f-reason').value.trim()) missing.push('Escribir el sustento');
+      lines.forEach((l, i) => {
+        if (!l.code) missing.push(`Código PI del ítem ${i + 1}`);
+        if (!l.product) missing.push(`Descripción del ítem ${i + 1}`);
+        if (l.qty <= 0) missing.push(`Cantidad del ítem ${i + 1}`);
+      });
+
+      const byCode = new Map();
+      lines.filter((l) => l.code).forEach((l) => byCode.set(l.code, (byCode.get(l.code) || 0) + l.amount));
+      const exceeded = [];
+      const impact = [...byCode.entries()].map(([code, amount]) => {
+        const row = state.leaves.find((r) => r.code === code);
+        const after = row.balance - amount;
+        if (after < 0) exceeded.push({ code, over: -after, name: row.name });
+        return { code, amount, row, after };
+      });
+      return { lines, missing, exceeded, impact };
+    }
+
+    function update() {
+      const v = validate();
+      const total = v.lines.reduce((s, l) => s + l.amount, 0);
+
+      // Per-line feedback
+      v.lines.forEach((l, i) => {
+        l.line.querySelector('[data-index]').textContent = i + 1;
+        l.line.querySelector('[data-subtotal]').textContent = C.money(l.amount);
+        renderProductNote(l);
+        renderSuggestion(l);
+        renderSupplierSuggestion(l);
+        const note = l.line.querySelector('[data-balance]');
+        const info = v.impact.find((x) => x.code === l.code);
+        if (!info) {
+          note.className = 'mt-1.5 text-[11px] text-ink-400';
+          note.textContent = 'Elige una partida para ver su saldo disponible.';
+        } else if (info.after < 0) {
+          note.className = 'mt-1.5 text-[11px] text-rose-600 font-medium flex items-center gap-1';
+          note.innerHTML = `<iconify-icon icon="solar:danger-triangle-linear"></iconify-icon>Saldo ${C.money(info.row.balance)} · este requerimiento lo supera en ${C.money(-info.after)}`;
+        } else {
+          note.className = 'mt-1.5 text-[11px] text-emerald-700';
+          note.textContent = `Saldo disponible ${C.money(info.row.balance)} · quedará ${C.money(info.after)}`;
+        }
+        l.line.classList.toggle('!border-rose-300', !!info && info.after < 0);
+      });
+
+      // Summary
+      $('s-items').textContent = v.lines.length;
+      $('s-codes').textContent = v.impact.length;
+      $('s-total').textContent = C.money(total);
+      $('impact-wrap').classList.toggle('hidden', !v.impact.length);
+      $('s-impact').innerHTML = v.impact
+        .map(({ code, row, amount, after }) => {
+          const pct = row.balance ? Math.min(100, Math.round((amount / row.balance) * 100)) : 100;
+          const over = after < 0;
+          return `
+          <li>
+            <div class="flex justify-between text-[13px]">
+              <span class="font-mono text-ink-600">${code}</span>
+              <span class="tabular-nums ${over ? 'text-rose-600 font-semibold' : 'text-ink-700'}">${C.money(after)}</span>
+            </div>
+            <p class="text-[11px] text-ink-500 truncate">${C.escape(row.name)}</p>
+            <div class="mt-1.5 h-1.5 rounded-full bg-ink-100 overflow-hidden"><div class="h-full rounded-full ${over ? 'bg-rose-500' : 'bg-brand-500'}" style="width:${pct}%"></div></div>
+          </li>`;
+        })
+        .join('');
+
+      // Blockers + submit state
+      const blocked = v.missing.length > 0 || v.exceeded.length > 0;
+      const submit = $('submit');
+      submit.setAttribute('aria-disabled', String(blocked));
+      submit.classList.toggle('btn-blocked', blocked);
+      if (v.exceeded.length) {
+        $('blockers').className = 'mt-5 rounded-2xl bg-rose-50 p-4 text-[13px] text-rose-800';
+        $('blockers').innerHTML = `<p class="font-semibold flex items-center gap-1.5"><iconify-icon icon="solar:close-circle-bold" class="text-rose-500"></iconify-icon>Envío bloqueado</p>
+          <ul class="mt-1.5 space-y-1">${v.exceeded.map((e) => `<li>${e.code} supera su saldo en <b>${C.money(e.over)}</b></li>`).join('')}</ul>
+          <p class="mt-2 text-[12px] text-rose-700/80">Reduce cantidades o precios, o usa otra partida.</p>`;
+      } else if (v.missing.length) {
+        $('blockers').className = 'mt-5 rounded-2xl bg-amber-50 p-4 text-[13px] text-amber-900';
+        $('blockers').innerHTML = `<p class="font-semibold flex items-center gap-1.5"><iconify-icon icon="solar:danger-triangle-bold" class="text-amber-500"></iconify-icon>Para enviar falta:</p>
+          <ul class="mt-1.5 space-y-1 list-disc pl-5">${v.missing.slice(0, 4).map((m) => `<li>${m}</li>`).join('')}${v.missing.length > 4 ? `<li>y ${v.missing.length - 4} más</li>` : ''}</ul>`;
+      } else {
+        $('blockers').className = 'mt-5 rounded-2xl bg-emerald-50 p-4 text-[13px] text-emerald-800';
+        $('blockers').innerHTML = '<p class="font-semibold flex items-center gap-1.5"><iconify-icon icon="solar:check-circle-bold" class="text-emerald-500"></iconify-icon>Todo listo para enviar</p>';
+      }
+
+      // Toast only when a code newly goes over its balance (no spam while typing).
+      const nowExceeded = new Set(v.exceeded.map((e) => e.code));
+      v.exceeded
+        .filter((e) => !state.exceeded.has(e.code))
+        .forEach((e) => C.toast('error', `${e.code} · ${e.name}: supera el saldo en ${C.money(e.over)}. No podrás enviar hasta corregirlo.`, 'Saldo insuficiente'));
+      state.exceeded = nowExceeded;
+
+      // Lock steps until a project is chosen; reflect progress in the stepper.
+      ['step-data', 'step-items'].forEach((id) => {
+        $(id).classList.toggle('opacity-50', !state.project);
+        $(id).classList.toggle('pointer-events-none', !state.project);
+      });
+      const itemsOk = v.lines.length > 0 && v.lines.every((l) => l.code && l.product && l.qty > 0);
+      renderStepper([!!state.project, !!$('f-reason').value.trim(), itemsOk, !blocked]);
+      return v;
+    }
+
+    $('req-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const v = update();
+      if (v.exceeded.length) {
+        const e = v.exceeded[0];
+        C.toast('error', `${e.code} supera su saldo en ${C.money(e.over)}. Ajusta el ítem antes de enviar.`, 'No se puede enviar');
+        return;
+      }
+      if (v.missing.length) {
+        C.toast('warning', `Falta: ${v.missing.slice(0, 2).join(', ')}${v.missing.length > 2 ? '…' : ''}`, 'Completa el requerimiento');
+        return;
+      }
+      const submit = $('submit');
+      submit.classList.add('btn-blocked');
+      submit.innerHTML = '<iconify-icon icon="svg-spinners:180-ring" class="text-lg"></iconify-icon> Enviando…';
+      C.latency(900).then(() => {
+        C.toast('success', `${reqCode} se envió a Logística.`, 'Requerimiento enviado');
+        const today = new Date().toISOString().slice(0, 10);
+        const fresh = [];
+        v.lines
+          .filter((l) => l.product && !l.catalog)
+          .forEach((l) => {
+            const known = [...C.pendingProducts, ...fresh].some((np) => C.norm(np.name) === C.norm(l.product));
+            if (!known) fresh.push({ id: 'np-' + Date.now() + '-' + fresh.length, name: l.product, unit: l.line.querySelector('[data-unit]').value, requestedBy: C.user.name, request: reqCode, projectId: state.project.id, date: today });
+          });
+        if (fresh.length) {
+          C.pendingProducts.push(...fresh);
+          C.persist();
+          C.toast('info', `${fresh.length} ${fresh.length === 1 ? 'producto nuevo quedó' : 'productos nuevos quedaron'} para revisión del administrador.`, 'Catálogo');
+        }
+        // Persist the requirement with its lines so Logística sees it in its tray.
+        const first = v.lines[0].product;
+        C.requests.unshift({
+          code: reqCode,
+          projectId: state.project.id,
+          date: today,
+          type: $('f-type').querySelector('[aria-selected=true]').textContent,
+          summary: v.lines.length > 1 ? `${first} y ${v.lines.length - 1} ${v.lines.length === 2 ? 'ítem más' : 'ítems más'}` : first,
+          requester: C.user.name,
+          stage: 'Logística',
+          reason: $('f-reason').value.trim(),
+          needBy: $('f-term').value,
+          receiver: $('f-receiver').value.trim(),
+          lines: v.lines.map((l, i) => ({
+            id: i + 1,
+            product: l.catalog ? l.catalog.name : l.product,
+            qty: l.qty,
+            unit: l.line.querySelector('[data-unit]').value,
+            code: l.code,
+            supplierId: l.supplier ? l.supplier.id : null,
+            estPrice: l.qty ? l.amount / l.qty : 0,
+          })),
+        });
+        C.persist();
+        setTimeout(() => (location.href = `requerimientos.html?created=${reqCode}`), 900);
+      });
+    });
+    $('save-draft').addEventListener('click', () => C.toast('success', 'Puedes continuarlo luego desde Requerimientos.', 'Borrador guardado'));
+
+    // ---------- Boot (simulated load) ----------
+    renderStepper([false, false, false, false]);
+    C.latency().then(() => {
+      $('skeleton').remove();
+      $('req-form').classList.remove('hidden');
+      $('req-form').classList.add('grid', 'fade-in');
+      if (state.project) {
+        projectCombo.set(state.project.code);
+        setProject(state.project);
+      } else {
+        update();
+        projectCombo.input.focus();
+      }
+    });
+  </script>
+</body>
+</html>

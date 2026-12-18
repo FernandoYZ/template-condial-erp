@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generar orden · Condial ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body class="min-h-screen font-sans">
+  <div class="app-backdrop"></div>
+  <div id="topbar"></div>
+
+  <main class="mx-auto max-w-[1300px] px-5 lg:px-8 py-8 space-y-6">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <a href="ordenes.html" class="inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-900"><iconify-icon icon="solar:arrow-left-linear"></iconify-icon> Órdenes</a>
+        <h1 class="mt-2 text-[26px] font-semibold tracking-tight">Generar orden</h1>
+        <p id="subtitle" class="mt-1 text-sm text-ink-500"></p>
+      </div>
+      <span class="inline-flex items-center gap-2 h-9 px-3 rounded-xl bg-ink-900/[.04] text-sm">
+        <span class="text-ink-500">N.º</span><span id="code-preview" class="font-mono font-medium"></span>
+      </span>
+    </div>
+
+    <div id="skeleton" class="grid grid-cols-1 lg:grid-cols-3 gap-6"></div>
+
+    <div id="content" class="hidden grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      <div class="lg:col-span-2 space-y-6">
+        <!-- Requirement summary -->
+        <section class="card p-6">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <h2 class="text-base font-semibold tracking-tight">Requerimiento <span id="req-code" class="font-mono text-ink-500 font-normal"></span></h2>
+              <p id="req-summary" class="text-sm text-ink-600 mt-1"></p>
+            </div>
+            <span id="req-type" class="text-[11px] px-2 py-0.5 rounded-full bg-ink-100 text-ink-600"></span>
+          </div>
+          <dl id="req-meta" class="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3 text-[13px]"></dl>
+        </section>
+
+        <!-- 1. Items -->
+        <section class="card p-6">
+          <h2 class="text-base font-semibold tracking-tight">1. Ítems que irán en esta orden</h2>
+          <p class="text-xs text-ink-500 mt-0.5">Desmarca o reduce la cantidad si parte del requerimiento irá en otra orden; lo que no incluyas queda pendiente.</p>
+          <div class="mt-4 overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-left text-[11px] uppercase tracking-wider text-ink-400">
+                  <th class="font-medium py-2 w-8"></th>
+                  <th class="font-medium py-2">Producto / servicio</th>
+                  <th class="font-medium py-2 w-36">Cantidad</th>
+                  <th class="font-medium py-2">Código PI</th>
+                </tr>
+              </thead>
+              <tbody id="item-rows" class="divide-y divide-ink-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 2. Quotes -->
+        <section class="card p-6">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-base font-semibold tracking-tight">2. Cotizaciones y selección del proveedor</h2>
+              <p class="text-xs text-ink-500 mt-0.5">Registra los precios unitarios de cada proveedor y elige uno. La cotización queda como sustento de la orden.</p>
+            </div>
+            <button type="button" id="add-quote" class="h-9 px-3 rounded-xl bg-ink-900 hover:bg-ink-800 text-white text-sm font-medium flex items-center gap-1.5">
+              <iconify-icon icon="solar:add-circle-linear" class="text-lg"></iconify-icon> Agregar cotización
+            </button>
+          </div>
+          <div id="quick-quotes" class="mt-3 flex flex-wrap gap-2"></div>
+          <div id="quote-form" class="hidden mt-4 rounded-2xl border border-ink-200 p-4 space-y-3"></div>
+          <div id="quotes" class="mt-4"></div>
+          <div id="quote-note" class="mt-3"></div>
+        </section>
+
+        <!-- 3. Order data -->
+        <section class="card p-6">
+          <h2 class="text-base font-semibold tracking-tight">3. Datos de la orden</h2>
+          <div class="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="label" for="o-type">Tipo de orden</label>
+              <select id="o-type" class="field"></select>
+            </div>
+            <div>
+              <label class="label" for="o-account">Cuenta del proveedor</label>
+              <select id="o-account" class="field"></select>
+              <p id="o-account-note" class="mt-1 text-[11px] text-ink-400"></p>
+            </div>
+            <div>
+              <label class="label" for="o-payment">Forma de pago</label>
+              <select id="o-payment" class="field"></select>
+            </div>
+            <div>
+              <label class="label" for="o-receipt">Comprobante que entregará</label>
+              <select id="o-receipt" class="field"></select>
+            </div>
+            <div>
+              <label class="label" for="o-place">Lugar de entrega</label>
+              <input id="o-place" class="field" />
+            </div>
+            <div>
+              <label class="label" for="o-attention">Atención</label>
+              <select id="o-attention" class="field"></select>
+            </div>
+            <div>
+              <label class="label" for="o-date">Fecha de entrega</label>
+              <input id="o-date" type="date" class="field" />
+            </div>
+            <div>
+              <label class="label" for="o-reference">Referencia</label>
+              <input id="o-reference" class="field" placeholder="N.º de cotización, contrato, etc." />
+            </div>
+            <label class="md:col-span-2 flex items-center justify-between rounded-2xl bg-ink-50 p-4 cursor-pointer">
+              <span><span class="block text-sm font-medium">Los precios incluyen IGV</span><span class="block text-[11px] text-ink-500">Si no, se suma el 18% cuando el comprobante es factura o boleta.</span></span>
+              <input id="o-igv" type="checkbox" class="size-5 accent-brand-500" checked />
+            </label>
+          </div>
+        </section>
+      </div>
+
+      <!-- Summary -->
+      <aside class="lg:sticky lg:top-24 space-y-4">
+        <section class="glass-strong rounded-3xl shadow-soft p-6">
+          <h2 class="text-base font-semibold tracking-tight">Resumen de la orden</h2>
+          <div class="mt-4 rounded-2xl bg-white border border-ink-100 p-3">
+            <p class="text-[11px] text-ink-500">Proveedor</p>
+            <p id="s-supplier" class="text-sm font-medium">Sin seleccionar</p>
+          </div>
+          <dl class="mt-4 space-y-2 text-sm">
+            <div class="flex justify-between"><dt class="text-ink-500">Subtotal</dt><dd id="s-subtotal" class="tabular-nums"></dd></div>
+            <div class="flex justify-between"><dt class="text-ink-500">IGV</dt><dd id="s-igv" class="tabular-nums"></dd></div>
+            <div class="flex justify-between items-baseline pt-2 border-t border-ink-200/70"><dt class="font-medium">Total</dt><dd id="s-total" class="text-lg font-semibold tracking-tight tabular-nums"></dd></div>
+          </dl>
+          <div id="impact-wrap" class="hidden mt-5 pt-5 border-t border-ink-200/70">
+            <p class="text-xs font-semibold uppercase tracking-wider text-ink-400">Saldo PI después de la orden</p>
+            <ul id="s-impact" class="mt-3 space-y-3"></ul>
+          </div>
+          <div id="blockers" class="mt-5 rounded-2xl p-4 text-[13px]"></div>
+          <div class="mt-4 grid gap-2">
+            <button type="button" id="generate" class="h-11 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-medium flex items-center justify-center gap-2 transition">
+              <iconify-icon icon="solar:document-add-linear" class="text-lg"></iconify-icon> Generar orden
+            </button>
+            <button type="button" id="save-prep" class="h-11 rounded-xl bg-white border border-ink-200 hover:border-ink-300 font-medium text-sm">Guardar en preparación</button>
+          </div>
+        </section>
+        <p class="px-2 text-[11px] text-ink-400 leading-relaxed">Al generarla queda <b>Pendiente de Logística</b>: un usuario de Logística la autoriza y pasa al Jefe/Gerente de Obra y luego al Socio.</p>
+      </aside>
+    </div>
+  </main>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    const C = window.CONDIAL;
+    const $ = (id) => document.getElementById(id);
+    C.renderTopbar('orders');
+
+    const req = C.requestByCode(C.param('req'));
+    if (!req || !req.lines) {
+      document.querySelector('main').innerHTML = '<div class="card p-10 text-center"><p class="font-medium">Requerimiento no encontrado</p><a href="ordenes.html" class="text-sm text-brand-600">Volver a Órdenes</a></div>';
+      throw new Error('request not found');
+    }
+    const project = C.findProject(req.projectId);
+    const leaves = C.buildPi(project).filter((r) => r.isLeaf);
+    const pending = C.pendingLines(req);
+
+    // Working state of the draft order.
+    const state = {
+      items: pending.map((l) => ({ lineId: l.id, product: l.product, unit: l.unit, code: l.code, max: l.remaining, qty: l.remaining, include: true })),
+      quotes: [],
+      selected: null,
+      justification: '',
+      exceeded: new Set(),
+    };
+
+    // ---------- Skeleton ----------
+    $('skeleton').innerHTML = `
+      <div class="lg:col-span-2 space-y-6">${[3, 4, 5].map((n) => `<div class="card p-6 space-y-3">${C.sk('h-5 w-56')}${Array.from({ length: n }, () => C.sk('h-4 w-full')).join('')}</div>`).join('')}</div>
+      <div class="card p-6 space-y-3 h-fit">${C.sk('h-5 w-40')}${C.sk('h-14 w-full rounded-2xl')}${C.sk('h-4 w-full')}${C.sk('h-4 w-4/5')}${C.sk('h-11 w-full rounded-xl')}</div>`;
+
+    // ---------- Requirement summary ----------
+    $('subtitle').textContent = `${project.code} · ${project.alias}`;
+    $('req-code').textContent = req.code;
+    $('req-summary').textContent = req.reason || req.summary;
+    $('req-type').textContent = req.type;
+    $('req-meta').innerHTML = [
+      ['Solicitante', req.requester],
+      ['Fecha', C.date(req.date)],
+      ['Lo necesita para', C.date(req.needBy)],
+      ['Recibe en obra', req.receiver || '—'],
+    ]
+      .map(([k, v]) => `<div class="rounded-xl bg-ink-50 p-3"><dt class="text-[11px] text-ink-500">${k}</dt><dd class="font-medium">${C.escape(v)}</dd></div>`)
+      .join('');
+
+    // ---------- 1. Items ----------
+    function renderItems() {
+      $('item-rows').innerHTML = state.items
+        .map(
+          (it, i) => `
+        <tr class="${it.include ? '' : 'opacity-50'}">
+          <td class="py-2.5"><input type="checkbox" class="size-4 accent-brand-500" data-include="${i}" ${it.include ? 'checked' : ''} aria-label="Incluir ${C.escape(it.product)}" /></td>
+          <td class="py-2.5">${C.escape(it.product)}</td>
+          <td class="py-2.5">
+            <div class="flex items-center gap-2">
+              <input type="number" min="0" step="0.01" max="${it.max}" value="${it.qty}" data-qty="${i}" class="field !py-1.5 !w-24 tabular-nums" ${it.include ? '' : 'disabled'} />
+              <span class="text-[12px] text-ink-500">${it.unit}${it.max !== req.lines.find((l) => l.id === it.lineId).qty ? ` · quedan ${it.max}` : ''}</span>
+            </div>
+          </td>
+          <td class="py-2.5"><span class="font-mono text-[12px] text-ink-600">${it.code}</span></td>
+        </tr>`
+        )
+        .join('');
+    }
+    $('item-rows').addEventListener('change', (e) => {
+      const inc = e.target.closest('[data-include]');
+      if (inc) {
+        state.items[Number(inc.dataset.include)].include = inc.checked;
+        renderItems();
+        renderQuotes();
+      }
+      update();
+    });
+    $('item-rows').addEventListener('input', (e) => {
+      const q = e.target.closest('[data-qty]');
+      if (q) state.items[Number(q.dataset.qty)].qty = Number(q.value) || 0;
+      renderQuoteTotals();
+      update();
+    });
+
+    const included = () => state.items.filter((it) => it.include);
+
+    // ---------- 2. Quotes ----------
+    // Last price paid to this supplier for this product: this project first, then any other.
+    const lastPrice = (supplierId, product) => {
+      const rows = C.supplierHistory.filter((hh) => hh.supplierId === supplierId && C.norm(hh.product) === C.norm(product));
+      const own = rows.filter((hh) => hh.projectId === project.id);
+      const hit = (own.length ? own : rows).sort((a, b) => b.last.localeCompare(a.last))[0];
+      return hit ? hit.lastPrice : null;
+    };
+
+    function addQuote(supplierId, extra = {}) {
+      if (state.quotes.some((q) => q.supplierId === supplierId)) {
+        C.toast('warning', 'Ese proveedor ya tiene una cotización registrada.');
+        return;
+      }
+      const prices = {};
+      state.items.forEach((it) => {
+        const fromReq = req.lines.find((l) => l.id === it.lineId);
+        prices[it.lineId] = extra.prefill ? lastPrice(supplierId, it.product) ?? (fromReq.supplierId === supplierId ? fromReq.estPrice : '') : '';
+      });
+      state.quotes.push({ supplierId, date: new Date().toISOString().slice(0, 10), validity: extra.validity || '', conditions: extra.conditions || '', file: extra.file || '', prices });
+      if (state.selected == null) state.selected = state.quotes.length - 1;
+      renderQuickQuotes();
+      renderQuotes();
+      fillAccounts();
+    }
+
+    // Suppliers suggested by the requester become one-click quotes.
+    function renderQuickQuotes() {
+      const suggested = [...new Set(req.lines.map((l) => l.supplierId).filter(Boolean))].filter((id) => !state.quotes.some((q) => q.supplierId === id) && C.supplier(id)?.active);
+      $('quick-quotes').innerHTML = suggested
+        .map(
+          (id) => `<button type="button" data-quick="${id}" class="h-8 px-3 rounded-lg border border-dashed border-brand-300 text-[12px] text-brand-700 hover:bg-brand-50 flex items-center gap-1.5">
+            <iconify-icon icon="solar:add-circle-linear"></iconify-icon>${C.escape(C.supplier(id).name)} <span class="text-brand-500/80">· sugerido por el solicitante</span></button>`
+        )
+        .join('');
+    }
+    $('quick-quotes').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-quick]');
+      if (b) addQuote(Number(b.dataset.quick), { prefill: true });
+    });
+
+    // New quote form (supplier + commercial conditions).
+    let quoteCombo;
+    $('add-quote').addEventListener('click', () => {
+      const form = $('quote-form');
+      if (!form.classList.contains('hidden')) return form.classList.add('hidden');
+      form.innerHTML = `
+        <div><span class="label">Proveedor</span><div id="q-supplier"></div></div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div><label class="label" for="q-validity">Vigencia hasta</label><input id="q-validity" type="date" class="field" /></div>
+          <div class="md:col-span-2"><label class="label" for="q-conditions">Condiciones</label><input id="q-conditions" class="field" placeholder="Plazo de entrega, garantía, flete…" /></div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <label class="text-[13px] text-ink-600 flex items-center gap-2 cursor-pointer">
+            <iconify-icon icon="solar:paperclip-linear" class="text-lg text-ink-400"></iconify-icon><span id="q-file-name">Adjuntar cotización (PDF o imagen)</span>
+            <input id="q-file" type="file" class="hidden" accept=".pdf,image/*" />
+          </label>
+          <div class="flex gap-2">
+            <button type="button" id="q-cancel" class="h-9 px-3 rounded-lg text-sm text-ink-500 hover:bg-ink-50">Cancelar</button>
+            <button type="button" id="q-add" class="h-9 px-4 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium">Agregar</button>
+          </div>
+        </div>`;
+      form.classList.remove('hidden');
+      quoteCombo = C.combobox($('q-supplier'), {
+        placeholder: 'Busca por razón social, RUC o DNI',
+        items: C.suppliers.filter((x) => x.active).map((x) => ({ value: x.doc, label: x.name, id: x.id })),
+        emptyText: '¿No está? Regístralo en Administración',
+      });
+      quoteCombo.input.focus();
+      $('q-file').addEventListener('change', (e) => ($('q-file-name').textContent = e.target.files[0]?.name || 'Adjuntar cotización'));
+      $('q-cancel').addEventListener('click', () => form.classList.add('hidden'));
+      $('q-add').addEventListener('click', () => {
+        const supplier = C.suppliers.find((x) => x.doc === quoteCombo.value);
+        if (!supplier) return C.toast('warning', 'Elige el proveedor de la cotización.');
+        addQuote(supplier.id, { prefill: true, validity: $('q-validity').value, conditions: $('q-conditions').value.trim(), file: $('q-file').files[0]?.name || '' });
+        form.classList.add('hidden');
+      });
+    });
+
+    const quoteTotal = (q) => included().reduce((s, it) => s + it.qty * (Number(q.prices[it.lineId]) || 0), 0);
+    const quoteComplete = (q) => included().every((it) => Number(q.prices[it.lineId]) > 0);
+
+    function cheapestIndex() {
+      const complete = state.quotes.map((q, i) => ({ i, total: quoteTotal(q), ok: quoteComplete(q) })).filter((x) => x.ok);
+      return complete.length ? complete.sort((a, b) => a.total - b.total)[0].i : null;
+    }
+
+    // Comparison table: rows = items, columns = quotes.
+    function renderQuotes() {
+      if (!state.quotes.length) {
+        $('quotes').innerHTML = `<div class="rounded-2xl border-2 border-dashed border-ink-200 p-8 text-center text-sm text-ink-500">
+          <iconify-icon icon="solar:document-text-linear" class="text-3xl text-ink-300"></iconify-icon>
+          <p class="mt-2">Aún no hay cotizaciones. Agrega al menos una para elegir el proveedor.</p></div>`;
+        return;
+      }
+      const items = included();
+      $('quotes').innerHTML = `
+        <div class="overflow-x-auto rounded-2xl border border-ink-100">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="bg-ink-50/60">
+                <th class="text-left text-[11px] uppercase tracking-wider text-ink-400 font-medium px-3 py-3 min-w-[180px]">Precio unitario (S/)</th>
+                ${state.quotes
+                  .map(
+                    (q, qi) => `
+                  <th class="px-3 py-3 text-left align-top min-w-[170px] ${state.selected === qi ? 'bg-brand-50' : ''}">
+                    <div class="flex items-start justify-between gap-2">
+                      <label class="flex items-start gap-2 cursor-pointer">
+                        <input type="radio" name="selected-quote" class="mt-0.5 accent-brand-500" data-select="${qi}" ${state.selected === qi ? 'checked' : ''} />
+                        <span><span class="block text-[13px] font-medium leading-snug">${C.escape(C.supplier(q.supplierId).name)}</span>
+                        <span class="block text-[11px] font-normal text-ink-500">${q.validity ? `Vigente hasta ${C.date(q.validity)}` : 'Sin vigencia'}${q.file ? ' · 📎' : ''}</span></span>
+                      </label>
+                      <button type="button" data-remove-quote="${qi}" class="text-ink-400 hover:text-rose-600" aria-label="Quitar cotización"><iconify-icon icon="solar:trash-bin-minimalistic-linear"></iconify-icon></button>
+                    </div>
+                    ${q.conditions ? `<p class="mt-1 text-[11px] font-normal text-ink-500">${C.escape(q.conditions)}</p>` : ''}
+                  </th>`
+                  )
+                  .join('')}
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-ink-100">
+              ${items
+                .map(
+                  (it) => `
+                <tr>
+                  <td class="px-3 py-2"><p class="text-[13px]">${C.escape(it.product)}</p><p class="text-[11px] text-ink-500">${it.qty} ${it.unit}</p></td>
+                  ${state.quotes
+                    .map((q, qi) => {
+                      const prev = lastPrice(q.supplierId, it.product);
+                      return `<td class="px-3 py-2 ${state.selected === qi ? 'bg-brand-50/50' : ''}">
+                        <input type="number" min="0" step="0.01" class="field !py-1.5 tabular-nums" data-price="${qi}:${it.lineId}" value="${q.prices[it.lineId] ?? ''}" placeholder="0.00" />
+                        ${prev ? `<p class="mt-0.5 text-[10px] text-ink-400">Último pagado: ${C.money(prev)}</p>` : ''}
+                      </td>`;
+                    })
+                    .join('')}
+                </tr>`
+                )
+                .join('')}
+            </tbody>
+            <tfoot>
+              <tr class="border-t border-ink-200">
+                <td class="px-3 py-3 text-[13px] font-medium">Total cotizado</td>
+                ${state.quotes.map((q, qi) => `<td class="px-3 py-3 ${state.selected === qi ? 'bg-brand-50' : ''}" data-total="${qi}"></td>`).join('')}
+              </tr>
+            </tfoot>
+          </table>
+        </div>`;
+      renderQuoteTotals();
+    }
+
+    function renderQuoteTotals() {
+      const cheap = cheapestIndex();
+      state.quotes.forEach((q, qi) => {
+        const cell = document.querySelector(`[data-total="${qi}"]`);
+        if (!cell) return;
+        cell.innerHTML = quoteComplete(q)
+          ? `<p class="font-semibold tabular-nums">${C.money(quoteTotal(q))}</p>${qi === cheap && state.quotes.length > 1 ? '<span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">Más económica</span>' : ''}`
+          : '<p class="text-[12px] text-amber-700">Faltan precios</p>';
+      });
+      renderQuoteNote();
+    }
+
+    function renderQuoteNote() {
+      const cheap = cheapestIndex();
+      const note = $('quote-note');
+      if (!state.quotes.length) return (note.innerHTML = '');
+      if (state.quotes.length === 1) {
+        note.innerHTML = '<p class="text-[12px] text-ink-500 flex items-center gap-1.5"><iconify-icon icon="solar:info-circle-linear"></iconify-icon>Una sola cotización. El mínimo exigido aún no está definido por Condial, así que no bloquea.</p>';
+        return;
+      }
+      if (state.selected != null && cheap != null && state.selected !== cheap) {
+        const diff = quoteTotal(state.quotes[state.selected]) - quoteTotal(state.quotes[cheap]);
+        note.innerHTML = `
+          <div class="rounded-2xl bg-amber-50 p-4">
+            <p class="text-[13px] text-amber-900 font-medium flex items-center gap-1.5"><iconify-icon icon="solar:danger-triangle-bold" class="text-amber-500"></iconify-icon>No es la más económica: cuesta ${C.money(diff)} más que ${C.escape(C.supplier(state.quotes[cheap].supplierId).name)}.</p>
+            <label class="label !mt-3" for="justification">Sustento de la selección</label>
+            <textarea id="justification" rows="2" class="field resize-none" placeholder="Ej.: mejor plazo de entrega, entrega en obra, garantía…">${C.escape(state.justification)}</textarea>
+          </div>`;
+        $('justification').addEventListener('input', (e) => {
+          state.justification = e.target.value;
+          update();
+        });
+      } else note.innerHTML = '';
+    }
+
+    $('quotes').addEventListener('input', (e) => {
+      const p = e.target.closest('[data-price]');
+      if (!p) return;
+      const [qi, lineId] = p.dataset.price.split(':').map(Number);
+      state.quotes[qi].prices[lineId] = p.value === '' ? '' : Number(p.value);
+      renderQuoteTotals();
+      update();
+    });
+    $('quotes').addEventListener('change', (e) => {
+      const r = e.target.closest('[data-select]');
+      if (r) {
+        state.selected = Number(r.dataset.select);
+        renderQuotes();
+        fillAccounts();
+        update();
+      }
+    });
+    $('quotes').addEventListener('click', (e) => {
+      const rm = e.target.closest('[data-remove-quote]');
+      if (!rm) return;
+      const qi = Number(rm.dataset.removeQuote);
+      state.quotes.splice(qi, 1);
+      if (state.selected === qi) state.selected = state.quotes.length ? 0 : null;
+      else if (state.selected > qi) state.selected--;
+      renderQuickQuotes();
+      renderQuotes();
+      fillAccounts();
+      update();
+    });
+
+    // ---------- 3. Order data ----------
+    const selectedSupplier = () => (state.selected != null ? C.supplier(state.quotes[state.selected].supplierId) : null);
+    $('o-type').innerHTML = C.orderTypes.map((t) => `<option>${t.value}</option>`).join('');
+    $('o-type').value = req.type === 'Servicios' ? 'Servicio' : 'Compra de materiales e insumos';
+    $('o-payment').innerHTML = C.paymentMethods.map((m) => `<option>${m}</option>`).join('');
+    $('o-receipt').innerHTML = C.receiptTypes.map((r) => `<option>${r}</option>`).join('');
+    $('o-attention').innerHTML = C.users.map((u) => `<option ${C.norm(u.name).includes(C.norm(req.receiver).split(' ').slice(-1)[0] || '#') ? 'selected' : ''}>${u.name}</option>`).join('');
+    $('o-place').value = `Almacén de obra – ${project.location}`;
+    $('o-date').value = req.needBy || '';
+
+    function fillAccounts() {
+      const sup = selectedSupplier();
+      const accounts = sup?.accounts || [];
+      $('o-account').innerHTML = accounts.length
+        ? accounts.map((a, i) => `<option value="${i}">${C.escape(a.bank)} · ${a.currency} · ${C.escape(a.number)}</option>`).join('')
+        : '<option value="">— Sin cuentas registradas —</option>';
+      $('o-account').disabled = !accounts.length;
+      const q = state.selected != null ? state.quotes[state.selected] : null;
+      if (q && !$('o-reference').value) $('o-reference').value = q.file ? q.file.replace(/\.[^.]+$/, '') : '';
+      update();
+    }
+
+    ['o-type', 'o-payment', 'o-receipt', 'o-igv', 'o-account', 'o-date'].forEach((id) => $(id).addEventListener('change', update));
+
+    // ---------- Validation & summary ----------
+    function draftOrder(status) {
+      const sup = selectedSupplier();
+      const q = state.selected != null ? state.quotes[state.selected] : null;
+      return {
+        code: C.nextOrderCode($('o-type').value),
+        type: $('o-type').value,
+        reqCode: req.code,
+        projectId: project.id,
+        date: new Date().toISOString().slice(0, 10),
+        supplierId: sup?.id ?? null,
+        accountIndex: $('o-account').value === '' ? null : Number($('o-account').value),
+        deliveryPlace: $('o-place').value.trim(),
+        attention: $('o-attention').value,
+        payment: $('o-payment').value,
+        receipt: $('o-receipt').value,
+        deliveryDate: $('o-date').value,
+        reference: $('o-reference').value.trim(),
+        includesIgv: $('o-igv').checked,
+        lines: included().map((it) => ({ lineId: it.lineId, product: it.product, qty: it.qty, unit: it.unit, code: it.code, price: q ? Number(q.prices[it.lineId]) || 0 : 0 })),
+        quotes: state.quotes.map((x) => ({ ...x, prices: { ...x.prices } })),
+        selectedQuote: state.selected,
+        justification: state.justification.trim(),
+        status,
+        history: [],
+      };
+    }
+
+    function validate() {
+      const errors = [];
+      const warnings = [];
+      const items = included();
+      if (!items.length) errors.push('Incluye al menos un ítem');
+      items.forEach((it) => {
+        if (it.qty <= 0) errors.push(`Cantidad de "${it.product}" debe ser mayor a 0`);
+        if (it.qty > it.max) errors.push(`"${it.product}": máximo ${it.max} ${it.unit} pendientes`);
+      });
+      if (!state.quotes.length) errors.push('Registra al menos una cotización');
+      else if (state.selected == null) errors.push('Selecciona la cotización ganadora');
+      else if (!quoteComplete(state.quotes[state.selected])) errors.push('La cotización elegida tiene precios vacíos');
+      const sup = selectedSupplier();
+      if (sup && $('o-payment').value === 'Transferencia' && !sup.accounts.length) errors.push('Pago por transferencia: el proveedor no tiene cuenta registrada');
+      if (sup && sup.accounts.length && $('o-account').value !== '' && !sup.accounts[Number($('o-account').value)].cci) warnings.push('La cuenta elegida no tiene CCI');
+      if (!$('o-date').value) warnings.push('Sin fecha de entrega');
+      const cheap = cheapestIndex();
+      if (state.quotes.length > 1 && state.selected != null && cheap != null && state.selected !== cheap && !state.justification.trim()) warnings.push('Falta el sustento de no elegir la más económica');
+
+      // PI balance with real prices.
+      const order = draftOrder('');
+      const byCode = new Map();
+      order.lines.forEach((l) => byCode.set(l.code, (byCode.get(l.code) || 0) + l.qty * l.price));
+      const totals = C.orderTotals(order);
+      const factor = order.lines.reduce((s, l) => s + l.qty * l.price, 0) ? totals.total / order.lines.reduce((s, l) => s + l.qty * l.price, 0) : 1;
+      const impact = [...byCode.entries()].map(([code, amount]) => {
+        const row = leaves.find((r) => r.code === code);
+        const charged = amount * factor; // includes IGV when it is added on top
+        return { code, row, amount: charged, after: row.balance - charged };
+      });
+      const exceeded = impact.filter((x) => x.after < 0);
+      exceeded.forEach((x) => errors.unshift(`${x.code} supera su saldo PI en ${C.money(-x.after)}`));
+      return { errors, warnings, order, totals, impact, exceeded };
+    }
+
+    function update() {
+      const v = validate();
+      $('code-preview').textContent = v.order.code;
+      const sup = selectedSupplier();
+      $('s-supplier').innerHTML = sup ? `${C.escape(sup.name)}<span class="block text-[11px] font-normal text-ink-500">${sup.doc}</span>` : 'Sin seleccionar';
+      $('s-subtotal').textContent = C.money(v.totals.subtotal);
+      $('s-igv').textContent = C.money(v.totals.igv);
+      $('s-total').textContent = C.money(v.totals.total);
+
+      const accSel = sup && $('o-account').value !== '' ? sup.accounts[Number($('o-account').value)] : null;
+      $('o-account-note').className = 'mt-1 text-[11px] ' + (sup && !sup.accounts.length ? 'text-rose-600' : accSel && !accSel.cci ? 'text-amber-700' : 'text-ink-400');
+      $('o-account-note').textContent = !sup ? 'Elige primero la cotización.' : !sup.accounts.length ? 'Registra la cuenta en Administración.' : accSel && !accSel.cci ? 'Sin CCI: solo transferencias del mismo banco.' : accSel ? `CCI ${accSel.cci}` : '';
+
+      $('impact-wrap').classList.toggle('hidden', !v.impact.length || !sup);
+      $('s-impact').innerHTML = v.impact
+        .map(({ code, row, amount, after }) => {
+          const over = after < 0;
+          const pct = row.balance ? Math.min(100, Math.round((amount / row.balance) * 100)) : 100;
+          return `<li>
+            <div class="flex justify-between text-[13px]"><span class="font-mono text-ink-600">${code}</span><span class="tabular-nums ${over ? 'text-rose-600 font-semibold' : 'text-ink-700'}">${C.money(after)}</span></div>
+            <p class="text-[11px] text-ink-500 truncate">${C.escape(row.name)}</p>
+            <div class="mt-1.5 h-1.5 rounded-full bg-ink-100 overflow-hidden"><div class="h-full rounded-full ${over ? 'bg-rose-500' : 'bg-brand-500'}" style="width:${pct}%"></div></div>
+          </li>`;
+        })
+        .join('');
+
+      const blocked = v.errors.length > 0;
+      ['generate'].forEach((id) => {
+        $(id).setAttribute('aria-disabled', String(blocked));
+        $(id).classList.toggle('btn-blocked', blocked);
+      });
+      if (blocked) {
+        $('blockers').className = `mt-5 rounded-2xl p-4 text-[13px] ${v.exceeded.length ? 'bg-rose-50 text-rose-800' : 'bg-amber-50 text-amber-900'}`;
+        $('blockers').innerHTML = `<p class="font-semibold flex items-center gap-1.5"><iconify-icon icon="${v.exceeded.length ? 'solar:close-circle-bold' : 'solar:danger-triangle-bold'}" class="${v.exceeded.length ? 'text-rose-500' : 'text-amber-500'}"></iconify-icon>${v.exceeded.length ? 'Generación bloqueada' : 'Para generar falta:'}</p>
+          <ul class="mt-1.5 space-y-1 list-disc pl-5">${v.errors.slice(0, 4).map((m) => `<li>${C.escape(m)}</li>`).join('')}</ul>`;
+      } else if (v.warnings.length) {
+        $('blockers').className = 'mt-5 rounded-2xl p-4 text-[13px] bg-ink-50 text-ink-700';
+        $('blockers').innerHTML = `<p class="font-semibold flex items-center gap-1.5"><iconify-icon icon="solar:info-circle-bold" class="text-brand-500"></iconify-icon>Puedes generarla. Revisa:</p><ul class="mt-1.5 space-y-1 list-disc pl-5">${v.warnings.map((m) => `<li>${C.escape(m)}</li>`).join('')}</ul>`;
+      } else {
+        $('blockers').className = 'mt-5 rounded-2xl p-4 text-[13px] bg-emerald-50 text-emerald-800';
+        $('blockers').innerHTML = '<p class="font-semibold flex items-center gap-1.5"><iconify-icon icon="solar:check-circle-bold" class="text-emerald-500"></iconify-icon>Lista para generar</p>';
+      }
+
+      const now = new Set(v.exceeded.map((x) => x.code));
+      v.exceeded.filter((x) => !state.exceeded.has(x.code)).forEach((x) => C.toast('error', `${x.code}: la orden supera el saldo PI en ${C.money(-x.after)}.`, 'Saldo insuficiente'));
+      state.exceeded = now;
+      return v;
+    }
+
+    function save(status) {
+      const v = update();
+      if (status !== 'En preparación' && v.errors.length) {
+        C.toast(v.exceeded.length ? 'error' : 'warning', v.errors[0], 'No se puede generar');
+        return;
+      }
+      if (status === 'En preparación' && !included().length) return C.toast('warning', 'Incluye al menos un ítem.');
+      const order = v.order;
+      order.status = status;
+      order.history.push({ stage: 'Logística', action: status === 'En preparación' ? 'Guardada en preparación' : 'Orden generada', user: C.users[1].name, at: new Date().toISOString(), comment: '' });
+      C.orders.push(order);
+      C.persist();
+      C.toast('success', status === 'En preparación' ? `${order.code} quedó en preparación.` : `${order.code} quedó pendiente de autorización de Logística.`, status === 'En preparación' ? 'Guardada' : 'Orden generada');
+      setTimeout(() => (location.href = `orden.html?oc=${order.code}`), 900);
+    }
+    $('generate').addEventListener('click', () => save('Pendiente de Logística'));
+    $('save-prep').addEventListener('click', () => save('En preparación'));
+
+    // ---------- Boot ----------
+    C.latency().then(() => {
+      $('skeleton').remove();
+      $('content').classList.remove('hidden');
+      $('content').classList.add('grid', 'fade-in');
+      renderItems();
+      renderQuickQuotes();
+      renderQuotes();
+      fillAccounts();
+      update();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Administración · Condial ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body class="min-h-screen font-sans">
+  <div class="app-backdrop"></div>
+  <div id="topbar"></div>
+
+  <main class="mx-auto max-w-[1400px] px-5 lg:px-8 py-8 space-y-6">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h1 class="text-[26px] font-semibold tracking-tight">Administración</h1>
+        <p class="mt-1 text-sm text-ink-500">Datos maestros que usan los requerimientos y las órdenes.</p>
+      </div>
+      <button id="reset-demo" class="text-xs text-ink-400 hover:text-ink-700 flex items-center gap-1">
+        <iconify-icon icon="solar:restart-linear"></iconify-icon> Restablecer datos demo
+      </button>
+    </div>
+
+    <div class="segmented" role="tablist" id="tabs">
+      <button role="tab" data-tab="proveedores" aria-selected="true">Proveedores</button>
+      <button role="tab" data-tab="productos" aria-selected="false">Productos y materiales <span id="pending-badge" class="hidden ml-1 text-[10px] px-1.5 py-px rounded-full bg-brand-500 text-white"></span></button>
+    </div>
+
+    <!-- Suppliers -->
+    <section id="panel-proveedores" class="space-y-4">
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="segmented" id="sup-filter">
+          <button data-f="active" aria-selected="true">Activos</button>
+          <button data-f="inactive" aria-selected="false">Inactivos</button>
+          <button data-f="all" aria-selected="false">Todos</button>
+        </div>
+        <label class="flex items-center gap-2 h-10 w-full sm:w-72 px-3 rounded-xl bg-white border border-ink-200 text-sm text-ink-500 sm:ml-auto">
+          <iconify-icon icon="solar:magnifer-linear"></iconify-icon>
+          <input id="sup-search" class="bg-transparent outline-none w-full placeholder:text-ink-400" placeholder="Razón social, RUC o DNI" />
+        </label>
+        <button id="sup-new" class="h-10 px-4 rounded-xl bg-ink-900 hover:bg-ink-800 text-white text-sm font-medium flex items-center gap-2">
+          <iconify-icon icon="solar:add-circle-linear" class="text-lg"></iconify-icon> Nuevo proveedor
+        </button>
+      </div>
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="text-left text-[11px] uppercase tracking-wider text-ink-400 bg-ink-50/60">
+                <th class="font-medium px-5 py-3">Proveedor</th>
+                <th class="font-medium px-5 py-3">Contacto</th>
+                <th class="font-medium px-5 py-3">Cuentas</th>
+                <th class="font-medium px-5 py-3">Agente</th>
+                <th class="font-medium px-5 py-3">Estado</th>
+                <th class="px-5 py-3"></th>
+              </tr>
+            </thead>
+            <tbody id="sup-rows" class="divide-y divide-ink-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Products -->
+    <section id="panel-productos" class="hidden space-y-4">
+      <div id="pending-wrap" class="hidden card p-5 border-brand-200">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-semibold tracking-tight flex items-center gap-2">Por revisar <span id="pending-count" class="text-[11px] px-2 py-0.5 rounded-full bg-brand-50 text-brand-700"></span></h2>
+            <p class="text-xs text-ink-500 mt-0.5">Productos escritos en requerimientos que no están en el catálogo. Apruébalos como nuevos o únelos a uno existente.</p>
+          </div>
+        </div>
+        <ul id="pending-list" class="mt-4 space-y-2.5"></ul>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <select id="prod-category" class="field !w-auto"></select>
+        <label class="flex items-center gap-2 h-10 w-full sm:w-72 px-3 rounded-xl bg-white border border-ink-200 text-sm text-ink-500 sm:ml-auto">
+          <iconify-icon icon="solar:magnifer-linear"></iconify-icon>
+          <input id="prod-search" class="bg-transparent outline-none w-full placeholder:text-ink-400" placeholder="Nombre o variante" />
+        </label>
+        <button id="prod-new" class="h-10 px-4 rounded-xl bg-ink-900 hover:bg-ink-800 text-white text-sm font-medium flex items-center gap-2">
+          <iconify-icon icon="solar:add-circle-linear" class="text-lg"></iconify-icon> Nuevo producto
+        </button>
+      </div>
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="text-left text-[11px] uppercase tracking-wider text-ink-400 bg-ink-50/60">
+                <th class="font-medium px-5 py-3">Producto</th>
+                <th class="font-medium px-5 py-3">Unidad</th>
+                <th class="font-medium px-5 py-3">Categoría</th>
+                <th class="font-medium px-5 py-3">Código PI habitual</th>
+                <th class="font-medium px-5 py-3">Estado</th>
+                <th class="px-5 py-3"></th>
+              </tr>
+            </thead>
+            <tbody id="prod-rows" class="divide-y divide-ink-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Drawer -->
+  <div id="drawer" class="fixed inset-0 z-50 hidden" aria-hidden="true">
+    <div data-close class="absolute inset-0 bg-ink-900/20 backdrop-blur-[2px] transition-opacity opacity-0" id="drawer-overlay"></div>
+    <aside id="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawer-title" class="absolute right-0 top-0 h-full w-full max-w-xl bg-white shadow-lift flex flex-col translate-x-full transition-transform duration-300">
+      <header class="flex items-center justify-between px-6 h-16 border-b border-ink-100 shrink-0">
+        <h2 id="drawer-title" class="text-base font-semibold tracking-tight"></h2>
+        <button data-close class="size-9 grid place-items-center rounded-xl hover:bg-ink-50 text-ink-500" aria-label="Cerrar"><iconify-icon icon="solar:close-circle-linear" class="text-xl"></iconify-icon></button>
+      </header>
+      <form id="drawer-form" class="flex-1 overflow-y-auto scroll-thin px-6 py-6 space-y-5" novalidate></form>
+      <footer class="flex items-center justify-between gap-3 px-6 py-4 border-t border-ink-100 shrink-0">
+        <p id="drawer-hint" class="text-[12px] text-ink-500"></p>
+        <div class="flex gap-2">
+          <button type="button" data-close class="h-10 px-4 rounded-xl border border-ink-200 hover:border-ink-300 text-sm font-medium">Cancelar</button>
+          <button type="submit" form="drawer-form" id="drawer-save" class="h-10 px-5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium">Guardar</button>
+        </div>
+      </footer>
+    </aside>
+  </div>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    const C = window.CONDIAL;
+    const $ = (id) => document.getElementById(id);
+    C.renderTopbar('admin');
+
+    if (!C.user.isAdmin) {
+      document.querySelector('main').innerHTML = '<div class="card p-10 text-center text-ink-500">No tienes permisos de administrador.</div>';
+      throw new Error('not admin');
+    }
+
+    const BANKS = ['Banco de Crédito del Perú', 'BBVA', 'Interbank', 'Scotiabank Perú', 'Banco de la Nación', 'BanBif', 'Caja Trujillo', 'Caja Piura', 'Otro'];
+    const piLeaves = C.piTemplate.filter((r) => r.budget != null);
+    const piName = (code) => piLeaves.find((r) => r.code === code)?.name || '';
+
+    // ---------- Tabs (hash-synced) ----------
+    function showTab(tab) {
+      document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
+      $('panel-proveedores').classList.toggle('hidden', tab !== 'proveedores');
+      $('panel-productos').classList.toggle('hidden', tab !== 'productos');
+      history.replaceState(null, '', '#' + tab);
+      tab === 'proveedores' ? loadSuppliers() : loadProducts();
+    }
+    $('tabs').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tab]');
+      if (b) showTab(b.dataset.tab);
+    });
+
+    const skeletonRows = (n) =>
+      Array.from({ length: n }, () => `<tr>${['w-56', 'w-36', 'w-16', 'w-14', 'w-16', 'w-10'].map((w) => `<td class="px-5 py-4">${C.sk('h-3.5 ' + w)}</td>`).join('')}</tr>`).join('');
+
+    // ---------- Suppliers ----------
+    let supFilter = 'active';
+    $('sup-filter').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-f]');
+      if (!b) return;
+      supFilter = b.dataset.f;
+      $('sup-filter').querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', x === b));
+      loadSuppliers();
+    });
+    let supTyping;
+    $('sup-search').addEventListener('input', () => {
+      clearTimeout(supTyping);
+      supTyping = setTimeout(renderSuppliers, 150);
+    });
+
+    function loadSuppliers() {
+      $('sup-rows').innerHTML = skeletonRows(6);
+      C.latency(450).then(renderSuppliers);
+    }
+
+    function renderSuppliers() {
+      const term = C.norm($('sup-search').value);
+      const items = C.suppliers
+        .filter((x) => supFilter === 'all' || (supFilter === 'active') === x.active)
+        .filter((x) => !term || C.norm(`${x.name} ${x.docNumber}`).includes(term))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      $('sup-rows').innerHTML = items.length
+        ? items
+            .map((x) => {
+              const noCci = x.accounts.length && x.accounts.some((a) => !a.cci);
+              return `
+          <tr class="fade-in hover:bg-ink-50/60 ${x.active ? '' : 'text-ink-400'}">
+            <td class="px-5 py-3.5">
+              <p class="font-medium ${x.active ? 'text-ink-900' : ''}">${C.escape(x.name)}</p>
+              <p class="text-[11px] text-ink-500"><span class="font-medium">${x.docType}</span> ${x.docNumber}</p>
+            </td>
+            <td class="px-5 py-3.5 text-[13px]"><p>${C.escape(x.phone || '—')}</p><p class="text-[11px] text-ink-500">${C.escape(x.email || 'Sin correo')}</p></td>
+            <td class="px-5 py-3.5">
+              ${
+                x.accounts.length
+                  ? `<span class="inline-flex items-center gap-1 text-[12px]">${x.accounts.length} ${x.accounts.length === 1 ? 'cuenta' : 'cuentas'}${noCci ? ' <iconify-icon icon="solar:danger-triangle-linear" class="text-amber-500" title="Hay cuentas sin CCI"></iconify-icon>' : ''}</span>`
+                  : '<span class="text-[12px] text-amber-700">Sin cuenta</span>'
+              }
+            </td>
+            <td class="px-5 py-3.5 text-[12px]">${x.docType === 'RUC' ? C.escape(x.agent) : '—'}</td>
+            <td class="px-5 py-3.5">
+              <button data-toggle-sup="${x.id}" class="text-[11px] font-medium px-2 py-1 rounded-full ${x.active ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-ink-100 text-ink-500 hover:bg-ink-200'}" title="${x.active ? 'Desactivar' : 'Reactivar'}">
+                ${x.active ? 'Activo' : 'Inactivo'}
+              </button>
+            </td>
+            <td class="px-5 py-3.5 text-right"><button data-edit-sup="${x.id}" class="text-[13px] font-medium text-brand-600 hover:text-brand-700">Editar</button></td>
+          </tr>`;
+            })
+            .join('')
+        : '<tr><td colspan="6" class="px-5 py-14 text-center text-ink-500">No hay proveedores con este filtro.</td></tr>';
+    }
+
+    $('sup-rows').addEventListener('click', (e) => {
+      const edit = e.target.closest('[data-edit-sup]');
+      if (edit) return openSupplier(C.suppliers.find((x) => x.id === Number(edit.dataset.editSup)));
+      const toggle = e.target.closest('[data-toggle-sup]');
+      if (toggle) {
+        const x = C.suppliers.find((s) => s.id === Number(toggle.dataset.toggleSup));
+        x.active = !x.active;
+        C.persist();
+        renderSuppliers();
+        C.toast(
+          x.active ? 'success' : 'warning',
+          x.active ? `${x.name} vuelve a aparecer en los requerimientos.` : `${x.name} ya no se podrá elegir. Su historial se conserva.`,
+          x.active ? 'Proveedor reactivado' : 'Proveedor desactivado'
+        );
+      }
+    });
+    $('sup-new').addEventListener('click', () => openSupplier(null));
+
+    // ---------- Drawer ----------
+    let drawerState = null; // { kind, validate(), save() }
+
+    function openDrawer(title, html, controller) {
+      $('drawer-title').textContent = title;
+      $('drawer-form').innerHTML = html;
+      drawerState = controller;
+      $('drawer').classList.remove('hidden');
+      $('drawer').setAttribute('aria-hidden', 'false');
+      requestAnimationFrame(() => {
+        $('drawer-overlay').classList.remove('opacity-0');
+        $('drawer-panel').classList.remove('translate-x-full');
+      });
+      controller.mount?.();
+      refreshDrawer();
+      setTimeout(() => $('drawer-form').querySelector('input:not([type=hidden])')?.focus(), 250);
+    }
+
+    function closeDrawer() {
+      $('drawer-overlay').classList.add('opacity-0');
+      $('drawer-panel').classList.add('translate-x-full');
+      setTimeout(() => {
+        $('drawer').classList.add('hidden');
+        $('drawer').setAttribute('aria-hidden', 'true');
+      }, 300);
+      drawerState = null;
+    }
+
+    function refreshDrawer() {
+      if (!drawerState) return { errors: [], warnings: [] };
+      const result = drawerState.validate();
+      const blocked = result.errors.length > 0;
+      $('drawer-save').setAttribute('aria-disabled', String(blocked));
+      $('drawer-save').classList.toggle('btn-blocked', blocked);
+      $('drawer-hint').innerHTML = blocked
+        ? `<span class="text-rose-600 flex items-center gap-1"><iconify-icon icon="solar:close-circle-linear"></iconify-icon>${C.escape(result.errors[0])}</span>`
+        : result.warnings.length
+          ? `<span class="text-amber-700 flex items-center gap-1"><iconify-icon icon="solar:danger-triangle-linear"></iconify-icon>${C.escape(result.warnings[0])}</span>`
+          : '<span class="text-emerald-700 flex items-center gap-1"><iconify-icon icon="solar:check-circle-linear"></iconify-icon>Listo para guardar</span>';
+      return result;
+    }
+
+    $('drawer').addEventListener('click', (e) => {
+      if (e.target.closest('[data-close]')) closeDrawer();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && drawerState) closeDrawer();
+    });
+    $('drawer-form').addEventListener('input', () => refreshDrawer());
+    $('drawer-form').addEventListener('change', () => refreshDrawer());
+    $('drawer-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const result = refreshDrawer();
+      if (result.errors.length) {
+        C.toast('error', result.errors.join(' · '), 'No se puede guardar');
+        return;
+      }
+      drawerState.save();
+    });
+
+    const fieldNote = (id) => `<p id="${id}" class="mt-1 text-[11px] text-ink-400"></p>`;
+    const setNote = (id, tone, text) => {
+      const el = $(id);
+      if (!el) return;
+      el.className = 'mt-1 text-[11px] ' + { error: 'text-rose-600', warn: 'text-amber-700', ok: 'text-emerald-700', muted: 'text-ink-400' }[tone];
+      el.textContent = text;
+    };
+
+    // ---------- Supplier form ----------
+    function accountRow(a = {}) {
+      return `
+        <div class="rounded-2xl border border-ink-100 p-3 space-y-2" data-account>
+          <div class="grid grid-cols-2 gap-2">
+            <select class="field" data-a="bank">${BANKS.map((b) => `<option ${b === a.bank ? 'selected' : ''}>${b}</option>`).join('')}</select>
+            <select class="field" data-a="currency">${['Soles', 'Dólares'].map((c) => `<option ${c === a.currency ? 'selected' : ''}>${c}</option>`).join('')}</select>
+          </div>
+          <input class="field" data-a="number" placeholder="N.º de cuenta" value="${C.escape(a.number || '')}" />
+          <input class="field font-mono" data-a="cci" inputmode="numeric" maxlength="23" placeholder="CCI (20 dígitos)" value="${C.escape(a.cci || '')}" />
+          <div class="flex items-center justify-between">
+            <p data-a-note class="text-[11px] text-ink-400"></p>
+            <button type="button" data-remove-account class="text-[12px] text-ink-500 hover:text-rose-600">Quitar</button>
+          </div>
+        </div>`;
+    }
+
+    function openSupplier(supplier) {
+      const s = supplier || { docType: 'RUC', docNumber: '', name: '', address: '', phone: '', email: '', agent: 'No', active: true, accounts: [] };
+      const html = `
+        <div>
+          <span class="label">Tipo de documento</span>
+          <div class="segmented w-full" id="s-doctype">
+            <button type="button" class="flex-1" data-v="RUC" aria-selected="${s.docType === 'RUC'}">RUC</button>
+            <button type="button" class="flex-1" data-v="DNI" aria-selected="${s.docType === 'DNI'}">DNI (persona natural)</button>
+          </div>
+        </div>
+        <div>
+          <label class="label" for="s-doc">Número de documento <span class="text-rose-500">*</span></label>
+          <input id="s-doc" class="field font-mono" inputmode="numeric" value="${s.docNumber}" />
+          ${fieldNote('s-doc-note')}
+        </div>
+        <div>
+          <label class="label" for="s-name">Razón social / nombre <span class="text-rose-500">*</span></label>
+          <input id="s-name" class="field" maxlength="200" value="${C.escape(s.name)}" />
+        </div>
+        <div>
+          <label class="label" for="s-address">Dirección</label>
+          <input id="s-address" class="field" maxlength="250" value="${C.escape(s.address)}" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="label" for="s-phone">Teléfono</label><input id="s-phone" class="field" value="${C.escape(s.phone)}" /></div>
+          <div><label class="label" for="s-email">Correo</label><input id="s-email" type="email" class="field" value="${C.escape(s.email)}" />${fieldNote('s-email-note')}</div>
+        </div>
+        <div id="s-agent-wrap">
+          <label class="label" for="s-agent">Agente de retención / percepción</label>
+          <select id="s-agent" class="field">${['No', 'Sí', 'Buen Contribuyente'].map((v) => `<option ${v === s.agent ? 'selected' : ''}>${v}</option>`).join('')}</select>
+        </div>
+        <div>
+          <div class="flex items-center justify-between">
+            <span class="label !mb-0">Cuentas bancarias</span>
+            <button type="button" id="add-account" class="text-[13px] font-medium text-brand-600 hover:text-brand-700 flex items-center gap-1"><iconify-icon icon="solar:add-circle-linear"></iconify-icon>Agregar cuenta</button>
+          </div>
+          <div id="accounts" class="mt-2 space-y-2">${s.accounts.map(accountRow).join('')}</div>
+          <p id="accounts-empty" class="text-[12px] text-ink-400 mt-2"></p>
+        </div>
+        ${
+          supplier
+            ? `<label class="flex items-center justify-between rounded-2xl bg-ink-50 p-4 cursor-pointer">
+                <span><span class="block text-sm font-medium">Proveedor activo</span><span class="block text-[11px] text-ink-500">Si lo desactivas no aparece en requerimientos; su historial se conserva.</span></span>
+                <input id="s-active" type="checkbox" class="size-5 accent-brand-500" ${s.active ? 'checked' : ''} />
+              </label>`
+            : ''
+        }`;
+
+      let docType = s.docType;
+      openDrawer(supplier ? 'Editar proveedor' : 'Nuevo proveedor', html, {
+        mount() {
+          $('s-doctype').addEventListener('click', (e) => {
+            const b = e.target.closest('[data-v]');
+            if (!b) return;
+            docType = b.dataset.v;
+            $('s-doctype').querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', x === b));
+            refreshDrawer();
+          });
+          $('add-account').addEventListener('click', () => {
+            $('accounts').insertAdjacentHTML('beforeend', accountRow({ bank: BANKS[0], currency: 'Soles' }));
+            refreshDrawer();
+          });
+          $('accounts').addEventListener('click', (e) => {
+            if (e.target.closest('[data-remove-account]')) {
+              e.target.closest('[data-account]').remove();
+              refreshDrawer();
+            }
+          });
+        },
+        validate() {
+          const errors = [];
+          const warnings = [];
+          const doc = $('s-doc').value.replace(/\D/g, '');
+          $('s-agent-wrap').classList.toggle('hidden', docType !== 'RUC');
+
+          // Document format, check digit and duplicates.
+          const duplicate = C.suppliers.find((x) => x.docNumber === doc && x !== supplier);
+          if (!doc) {
+            setNote('s-doc-note', 'muted', docType === 'RUC' ? '11 dígitos. Se valida el dígito verificador de SUNAT.' : '8 dígitos.');
+            errors.push('Falta el número de documento');
+          } else if (docType === 'RUC' && !C.validateRuc(doc)) {
+            const msg = /^\d{11}$/.test(doc) ? 'El RUC no pasa la validación de SUNAT (dígito verificador)' : 'El RUC debe tener 11 dígitos y empezar con 10, 15, 17 o 20';
+            setNote('s-doc-note', 'error', msg);
+            errors.push(msg);
+          } else if (docType === 'DNI' && !C.validateDni(doc)) {
+            setNote('s-doc-note', 'error', 'El DNI debe tener 8 dígitos válidos');
+            errors.push('DNI inválido');
+          } else if (duplicate) {
+            const msg = `Ya existe: ${duplicate.name}${duplicate.active ? '' : ' (inactivo, puedes reactivarlo)'}`;
+            setNote('s-doc-note', 'error', msg);
+            errors.push(msg);
+          } else {
+            setNote('s-doc-note', 'ok', docType === 'RUC' ? 'RUC válido' : 'DNI válido');
+          }
+
+          if (!$('s-name').value.trim()) errors.push('Falta la razón social o el nombre');
+          const email = $('s-email').value.trim();
+          if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            setNote('s-email-note', 'error', 'Correo con formato inválido');
+            errors.push('Correo con formato inválido');
+          } else setNote('s-email-note', 'muted', '');
+
+          // Bank accounts: CCI must be 20 digits when filled; warn when missing.
+          const accounts = [...document.querySelectorAll('[data-account]')];
+          $('accounts-empty').textContent = accounts.length ? '' : 'Sin cuentas: Finanzas no podrá pagarle por transferencia.';
+          if (!accounts.length) warnings.push('Proveedor sin cuenta bancaria');
+          accounts.forEach((row, i) => {
+            const cci = row.querySelector('[data-a=cci]').value.replace(/\D/g, '');
+            const note = row.querySelector('[data-a-note]');
+            if (!row.querySelector('[data-a=number]').value.trim()) {
+              errors.push(`Falta el número de la cuenta ${i + 1}`);
+            }
+            if (cci && cci.length !== 20) {
+              note.className = 'text-[11px] text-rose-600';
+              note.textContent = `El CCI tiene ${cci.length} dígitos; deben ser 20`;
+              errors.push(`CCI de la cuenta ${i + 1} inválido`);
+            } else if (!cci) {
+              note.className = 'text-[11px] text-amber-700';
+              note.textContent = 'Sin CCI: solo transferencias del mismo banco';
+              warnings.push(`Cuenta ${i + 1} sin CCI`);
+            } else {
+              note.className = 'text-[11px] text-emerald-700';
+              note.textContent = 'CCI válido';
+            }
+          });
+          return { errors, warnings };
+        },
+        save() {
+          const data = {
+            docType,
+            docNumber: $('s-doc').value.replace(/\D/g, ''),
+            name: $('s-name').value.trim(),
+            address: $('s-address').value.trim(),
+            phone: $('s-phone').value.trim(),
+            email: $('s-email').value.trim(),
+            agent: docType === 'RUC' ? $('s-agent').value : 'No',
+            active: supplier ? $('s-active').checked : true,
+            accounts: [...document.querySelectorAll('[data-account]')].map((row) => ({
+              bank: row.querySelector('[data-a=bank]').value,
+              currency: row.querySelector('[data-a=currency]').value,
+              number: row.querySelector('[data-a=number]').value.trim(),
+              cci: row.querySelector('[data-a=cci]').value.replace(/\D/g, ''),
+            })),
+          };
+          data.doc = `${data.docType} ${data.docNumber}`;
+          if (supplier) Object.assign(supplier, data);
+          else C.suppliers.push({ id: Math.max(...C.suppliers.map((x) => x.id)) + 1, ...data });
+          C.persist();
+          closeDrawer();
+          renderSuppliers();
+          C.toast('success', supplier ? 'Los cambios ya se reflejan en los requerimientos.' : `${data.name} ya se puede elegir en los requerimientos.`, supplier ? 'Proveedor actualizado' : 'Proveedor registrado');
+        },
+      });
+    }
+
+    // ---------- Products ----------
+    $('prod-category').innerHTML = ['Todas las categorías', ...C.productCategories].map((c) => `<option>${c}</option>`).join('');
+    $('prod-category').addEventListener('change', loadProducts);
+    let prodTyping;
+    $('prod-search').addEventListener('input', () => {
+      clearTimeout(prodTyping);
+      prodTyping = setTimeout(renderProducts, 150);
+    });
+    $('prod-new').addEventListener('click', () => openProduct(null));
+
+    const STOP = new Set(['DE', 'DEL', 'LA', 'LAS', 'LOS', 'EL', 'PARA', 'POR', 'CON', 'TIPO', 'SERVICIO', 'PAGO', 'UND', 'KG']);
+    const tokens = (t) => C.norm(t).split(' ').filter((x) => x && !STOP.has(x) && (x.length >= 3 || /\d/.test(x)));
+    function similarity(a, b) {
+      const q = tokens(a);
+      const h = tokens(b);
+      if (!q.length || !h.length) return 0;
+      const shared = q.filter((t) => h.some((x) => x.startsWith(t) || t.startsWith(x))).length;
+      return shared / Math.min(q.length, h.length);
+    }
+    const exactMatch = (name, except) =>
+      C.products.find((p) => p !== except && [p.name, ...p.aliases].some((n) => C.norm(n) === C.norm(name)));
+    const similarProducts = (name, except) =>
+      C.products.filter((p) => p !== except && [p.name, ...p.aliases].some((n) => similarity(name, n) >= 0.6)).slice(0, 3);
+
+    function updatePendingBadge() {
+      const n = C.pendingProducts.length;
+      $('pending-badge').textContent = n;
+      $('pending-badge').classList.toggle('hidden', !n);
+    }
+
+    function loadProducts() {
+      $('prod-rows').innerHTML = skeletonRows(6);
+      C.latency(450).then(renderProducts);
+    }
+
+    function renderPending() {
+      const items = C.pendingProducts;
+      $('pending-wrap').classList.toggle('hidden', !items.length);
+      $('pending-count').textContent = items.length;
+      $('pending-list').innerHTML = items
+        .map((np) => {
+          const project = C.findProject(np.projectId);
+          const similar = similarProducts(np.name);
+          return `
+        <li class="rounded-2xl border border-ink-100 bg-white p-4 fade-in" data-pending="${np.id}">
+          <div class="flex flex-wrap items-start gap-4">
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-medium">${C.escape(np.name)} <span class="ml-1 text-[10px] font-medium px-1.5 py-0.5 rounded bg-brand-50 text-brand-700">Nuevo</span></p>
+              <p class="text-[11px] text-ink-500 mt-0.5">${C.escape(np.requestedBy)} · ${np.request} · ${C.escape(project?.alias || '')} · ${C.date(np.date)}</p>
+              ${similar.length ? `<p class="text-[11px] text-amber-700 mt-1.5">¿Es el mismo que ${similar.map((p) => `<b>${C.escape(p.name)}</b>`).join(' o ')}?</p>` : ''}
+            </div>
+            <div class="flex flex-wrap gap-2 text-[13px]">
+              <button data-approve class="h-9 px-3 rounded-lg bg-ink-900 hover:bg-ink-800 text-white font-medium">Aprobar como nuevo</button>
+              <button data-merge class="h-9 px-3 rounded-lg border border-ink-200 hover:border-ink-300 font-medium">Unir a existente</button>
+              <button data-discard class="h-9 px-3 rounded-lg text-ink-500 hover:text-rose-600 hover:bg-rose-50">Descartar</button>
+            </div>
+          </div>
+          <div data-merge-box class="hidden mt-3 pt-3 border-t border-ink-100">
+            <span class="label">Unir como variante de:</span>
+            <div data-merge-combo></div>
+            <p class="mt-1 text-[11px] text-ink-400">El nombre escrito quedará como variante, para reconocerlo la próxima vez.</p>
+          </div>
+        </li>`;
+        })
+        .join('');
+      updatePendingBadge();
+    }
+
+    $('pending-list').addEventListener('click', (e) => {
+      const li = e.target.closest('[data-pending]');
+      if (!li) return;
+      const np = C.pendingProducts.find((x) => x.id === li.dataset.pending);
+      if (e.target.closest('[data-approve]')) {
+        openProduct(null, { name: np.name, unit: np.unit, pendingId: np.id });
+      } else if (e.target.closest('[data-discard]')) {
+        C.pendingProducts = C.pendingProducts.filter((x) => x !== np);
+        C.persist();
+        renderPending();
+        C.toast('warning', `"${np.name}" no se agregará al catálogo.`, 'Descartado');
+      } else if (e.target.closest('[data-merge]')) {
+        const box = li.querySelector('[data-merge-box]');
+        box.classList.toggle('hidden');
+        if (!box.dataset.ready) {
+          box.dataset.ready = '1';
+          const similarIds = new Set(similarProducts(np.name).map((p) => p.id));
+          const combo = C.combobox(li.querySelector('[data-merge-combo]'), {
+            placeholder: 'Busca el producto del catálogo',
+            items: [...C.products]
+              .sort((a, b) => similarIds.has(b.id) - similarIds.has(a.id))
+              .map((p) => ({ value: p.unit, label: p.name, id: p.id, meta: similarIds.has(p.id) ? 'Parecido' : '', metaClass: 'text-amber-700' })),
+            onSelect: (it) => {
+              const target = C.products.find((p) => p.id === it.id);
+              if (!target.aliases.some((a) => C.norm(a) === C.norm(np.name))) target.aliases.push(np.name.toUpperCase());
+              C.pendingProducts = C.pendingProducts.filter((x) => x !== np);
+              C.persist();
+              renderPending();
+              renderProducts();
+              C.toast('success', `"${np.name}" ahora es una variante de ${target.name}.`, 'Producto unido');
+            },
+          });
+          combo.input.focus();
+        }
+      }
+    });
+
+    function renderProducts() {
+      renderPending();
+      const cat = $('prod-category').value;
+      const term = C.norm($('prod-search').value);
+      const items = C.products
+        .filter((p) => cat === 'Todas las categorías' || p.category === cat)
+        .filter((p) => !term || [p.name, ...p.aliases].some((n) => C.norm(n).includes(term)))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      $('prod-rows').innerHTML = items.length
+        ? items
+            .map(
+              (p) => `
+          <tr class="fade-in hover:bg-ink-50/60 ${p.active ? '' : 'text-ink-400'}">
+            <td class="px-5 py-3.5">
+              <p class="font-medium ${p.active ? 'text-ink-900' : ''}">${C.escape(p.name)}</p>
+              ${p.aliases.length ? `<p class="mt-1 flex flex-wrap gap-1">${p.aliases.map((a) => `<span class="text-[10px] px-1.5 py-0.5 rounded bg-ink-100 text-ink-500">${C.escape(a)}</span>`).join('')}</p>` : ''}
+            </td>
+            <td class="px-5 py-3.5 text-[13px]">${p.unit}</td>
+            <td class="px-5 py-3.5 text-[13px]">${C.escape(p.category)}</td>
+            <td class="px-5 py-3.5 text-[13px]">${p.piCode ? `<span class="font-mono text-[12px]">${p.piCode}</span><p class="text-[11px] text-ink-500 truncate max-w-[220px]">${C.escape(piName(p.piCode))}</p>` : '<span class="text-ink-400">—</span>'}</td>
+            <td class="px-5 py-3.5"><span class="text-[11px] font-medium px-2 py-1 rounded-full ${p.active ? 'bg-emerald-50 text-emerald-700' : 'bg-ink-100 text-ink-500'}">${p.active ? 'Activo' : 'Inactivo'}</span></td>
+            <td class="px-5 py-3.5 text-right"><button data-edit-prod="${p.id}" class="text-[13px] font-medium text-brand-600 hover:text-brand-700">Editar</button></td>
+          </tr>`
+            )
+            .join('')
+        : '<tr><td colspan="6" class="px-5 py-14 text-center text-ink-500">No hay productos con este filtro.</td></tr>';
+    }
+
+    $('prod-rows').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-edit-prod]');
+      if (b) openProduct(C.products.find((p) => p.id === Number(b.dataset.editProd)));
+    });
+
+    // ---------- Product form ----------
+    function openProduct(product, preset = {}) {
+      const p = product || { name: preset.name || '', unit: preset.unit || 'und', category: C.productCategories[0], piCode: null, aliases: [], active: true };
+      const html = `
+        ${preset.pendingId ? `<div class="rounded-2xl bg-brand-50 p-3 text-[12px] text-brand-800">Aprobando un producto escrito en un requerimiento. Revisa el nombre antes de guardarlo.</div>` : ''}
+        <div>
+          <label class="label" for="p-name">Nombre <span class="text-rose-500">*</span></label>
+          <input id="p-name" class="field" maxlength="200" value="${C.escape(p.name)}" placeholder="Ej.: Cemento tipo MS" />
+          ${fieldNote('p-name-note')}
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="label" for="p-unit">Unidad</label><select id="p-unit" class="field">${C.units.map((u) => `<option ${u === p.unit ? 'selected' : ''}>${u}</option>`).join('')}</select></div>
+          <div><label class="label" for="p-category">Categoría</label><select id="p-category" class="field">${C.productCategories.map((c) => `<option ${c === p.category ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+        </div>
+        <div>
+          <span class="label">Código PI habitual <span class="font-normal text-ink-400">(opcional · se usa para sugerir)</span></span>
+          <div id="p-pi"></div>
+          <button type="button" id="p-pi-clear" class="mt-1 text-[11px] text-ink-500 hover:text-ink-900">Quitar código</button>
+        </div>
+        <div>
+          <label class="label" for="p-aliases">Variantes del nombre <span class="font-normal text-ink-400">(una por línea)</span></label>
+          <textarea id="p-aliases" rows="3" class="field resize-none" placeholder="CEMENTO MS&#10;CEMENTO TIPO MS 42.5 KG">${C.escape(p.aliases.join('\n'))}</textarea>
+          <p class="mt-1 text-[11px] text-ink-400">Así se reconocen los nombres que la gente escribe distinto.</p>
+        </div>
+        ${
+          product
+            ? `<label class="flex items-center justify-between rounded-2xl bg-ink-50 p-4 cursor-pointer">
+                <span><span class="block text-sm font-medium">Producto activo</span><span class="block text-[11px] text-ink-500">Si lo desactivas deja de sugerirse en los requerimientos.</span></span>
+                <input id="p-active" type="checkbox" class="size-5 accent-brand-500" ${p.active ? 'checked' : ''} />
+              </label>`
+            : ''
+        }`;
+      let piCombo;
+      openDrawer(product ? 'Editar producto' : 'Nuevo producto', html, {
+        mount() {
+          piCombo = C.combobox($('p-pi'), {
+            placeholder: 'Escribe el código o la partida',
+            items: piLeaves.map((r) => ({ value: r.code, label: r.name })),
+            onSelect: () => refreshDrawer(),
+          });
+          if (p.piCode) piCombo.set(p.piCode);
+          $('p-pi-clear').addEventListener('click', () => {
+            piCombo.set(null);
+            refreshDrawer();
+          });
+        },
+        validate() {
+          const errors = [];
+          const warnings = [];
+          const name = $('p-name').value.trim();
+          const exact = name && exactMatch(name, product);
+          const similar = name && !exact ? similarProducts(name, product) : [];
+          if (!name) {
+            errors.push('Falta el nombre');
+            setNote('p-name-note', 'muted', '');
+          } else if (exact) {
+            const msg = `Ya existe en el catálogo: ${exact.name}`;
+            setNote('p-name-note', 'error', msg);
+            errors.push(msg);
+          } else if (similar.length) {
+            const msg = `Parecido a: ${similar.map((x) => x.name).join(', ')}. ¿Es una variante?`;
+            setNote('p-name-note', 'warn', msg);
+            warnings.push(msg);
+          } else setNote('p-name-note', 'ok', 'Nombre disponible');
+          return { errors, warnings };
+        },
+        save() {
+          const data = {
+            name: $('p-name').value.trim(),
+            unit: $('p-unit').value,
+            category: $('p-category').value,
+            piCode: piCombo.value,
+            aliases: $('p-aliases').value.split('\n').map((a) => a.trim()).filter(Boolean),
+            active: product ? $('p-active').checked : true,
+          };
+          if (product) Object.assign(product, data);
+          else C.products.push({ id: Math.max(...C.products.map((x) => x.id)) + 1, ...data });
+          if (preset.pendingId) C.pendingProducts = C.pendingProducts.filter((x) => x.id !== preset.pendingId);
+          C.persist();
+          closeDrawer();
+          renderProducts();
+          C.toast('success', `${data.name} ya aparece al escribir en los requerimientos.`, product ? 'Producto actualizado' : 'Producto agregado');
+        },
+      });
+    }
+
+    $('reset-demo').addEventListener('click', () => {
+      C.resetDemo();
+      C.toast('info', 'Se restauraron los datos de ejemplo.', 'Datos demo');
+      setTimeout(() => location.reload(), 700);
+    });
+
+    updatePendingBadge();
+    showTab(location.hash === '#productos' ? 'productos' : 'proveedores');
+  </script>
+</body>
+</html>

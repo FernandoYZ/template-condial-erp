@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Órdenes · Condial ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body class="min-h-screen font-sans">
+  <div class="app-backdrop"></div>
+  <div id="topbar"></div>
+
+  <main class="mx-auto max-w-[1400px] px-5 lg:px-8 py-8 space-y-6">
+    <div>
+      <h1 class="text-[26px] font-semibold tracking-tight">Órdenes</h1>
+      <p class="mt-1 text-sm text-ink-500">Bandeja de Logística: cotiza los requerimientos, genera las órdenes y autorízalas.</p>
+    </div>
+
+    <!-- Counters (clickable shortcuts) -->
+    <section id="counters" class="grid grid-cols-2 lg:grid-cols-4 gap-4"></section>
+
+    <div class="segmented" role="tablist" id="tabs">
+      <button role="tab" data-tab="pending" aria-selected="true">Requerimientos por atender <span id="tab-pending-n" class="ml-1 text-[10px] px-1.5 py-px rounded-full bg-brand-500 text-white"></span></button>
+      <button role="tab" data-tab="orders" aria-selected="false">Órdenes</button>
+    </div>
+
+    <!-- Requirements to attend -->
+    <section id="panel-pending" class="space-y-3"></section>
+
+    <!-- Orders -->
+    <section id="panel-orders" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center gap-3">
+        <select id="status-filter" class="field !w-auto"></select>
+        <label class="flex items-center gap-2 h-10 w-full sm:w-72 px-3 rounded-xl bg-white border border-ink-200 text-sm text-ink-500 sm:ml-auto">
+          <iconify-icon icon="solar:magnifer-linear"></iconify-icon>
+          <input id="order-search" class="bg-transparent outline-none w-full placeholder:text-ink-400" placeholder="Código, requerimiento, proveedor u obra" />
+        </label>
+      </div>
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="text-left text-[11px] uppercase tracking-wider text-ink-400 bg-ink-50/60">
+                <th class="font-medium px-5 py-3">Orden</th>
+                <th class="font-medium px-5 py-3">Obra</th>
+                <th class="font-medium px-5 py-3">Proveedor</th>
+                <th class="font-medium px-5 py-3 text-right">Total</th>
+                <th class="font-medium px-5 py-3">Estado</th>
+                <th class="px-5 py-3"></th>
+              </tr>
+            </thead>
+            <tbody id="order-rows" class="divide-y divide-ink-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    const C = window.CONDIAL;
+    const $ = (id) => document.getElementById(id);
+    C.renderTopbar('orders');
+
+    const toAttend = () => C.requests.filter((r) => r.lines?.length && C.pendingLines(r).length && !['Rechazado', 'Pagado'].includes(r.stage));
+    const byStatus = (s) => C.orders.filter((o) => o.status === s);
+
+    // ---------- Counters ----------
+    function renderCounters() {
+      const cards = [
+        { label: 'Requerimientos por atender', value: toAttend().length, icon: 'solar:clipboard-list-bold-duotone', action: () => showTab('pending') },
+        { label: 'Por autorizar (Logística)', value: byStatus('Pendiente de Logística').length, icon: 'solar:shield-check-bold-duotone', action: () => showTab('orders', 'Pendiente de Logística') },
+        { label: 'En aprobación (Jefe / Socio)', value: byStatus('Pendiente de Jefe/Gerente').length + byStatus('Pendiente del socio').length, icon: 'solar:hourglass-bold-duotone', action: () => showTab('orders', 'En aprobación') },
+        { label: 'Rechazadas por el socio', value: byStatus('Rechazada').length, icon: 'solar:close-circle-bold-duotone', action: () => showTab('orders', 'Rechazada') },
+      ];
+      $('counters').innerHTML = cards
+        .map(
+          (c, i) => `
+        <button data-counter="${i}" class="card card-hover p-5 text-left">
+          <span class="grid place-items-center size-10 rounded-xl bg-brand-50 text-brand-600"><iconify-icon icon="${c.icon}" class="text-[22px]"></iconify-icon></span>
+          <p class="mt-4 text-[26px] font-semibold tracking-tight">${c.value}</p>
+          <p class="text-[13px] text-ink-600 mt-0.5">${c.label}</p>
+        </button>`
+        )
+        .join('');
+      $('counters').onclick = (e) => {
+        const b = e.target.closest('[data-counter]');
+        if (b) cards[Number(b.dataset.counter)].action();
+      };
+      $('tab-pending-n').textContent = toAttend().length;
+    }
+
+    // ---------- Tabs ----------
+    function showTab(tab, status) {
+      document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
+      $('panel-pending').classList.toggle('hidden', tab !== 'pending');
+      $('panel-orders').classList.toggle('hidden', tab !== 'orders');
+      if (status) $('status-filter').value = status;
+      history.replaceState(null, '', '#' + tab);
+      tab === 'pending' ? loadPending() : loadOrders();
+    }
+    $('tabs').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tab]');
+      if (b) showTab(b.dataset.tab);
+    });
+
+    // ---------- Requirements to attend ----------
+    function loadPending() {
+      $('panel-pending').innerHTML = Array.from({ length: 3 }, () => `<div class="card p-5 space-y-3">${C.sk('h-4 w-48')}${C.sk('h-3 w-80')}${C.sk('h-9 w-full rounded-xl')}</div>`).join('');
+      C.latency(450).then(renderPending);
+    }
+
+    function renderPending() {
+      const items = toAttend().sort((a, b) => a.date.localeCompare(b.date));
+      $('panel-pending').innerHTML = items.length
+        ? items
+            .map((r) => {
+              const p = C.findProject(r.projectId);
+              const pending = C.pendingLines(r);
+              const partial = C.ordersOf(r.code).filter(C.isActiveOrder);
+              const days = Math.round((new Date() - new Date(r.date + 'T00:00:00')) / 86400000);
+              const late = r.needBy && new Date(r.needBy + 'T23:59:59') < new Date();
+              return `
+          <article class="card p-5 fade-in">
+            <div class="flex flex-wrap items-start gap-4">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-mono text-[13px] font-medium">${r.code}</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full bg-ink-100 text-ink-600">${r.type}</span>
+                  ${partial.length ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-violet-50 text-violet-700">Parcial: ${partial.map((o) => o.code).join(', ')}</span>` : ''}
+                  ${late ? '<span class="text-[11px] px-2 py-0.5 rounded-full bg-rose-50 text-rose-700">Fecha requerida vencida</span>' : ''}
+                </div>
+                <p class="mt-1.5 text-sm font-medium">${C.escape(r.summary)}</p>
+                <p class="text-[12px] text-ink-500">${C.escape(p.alias)} · ${C.escape(r.requester)} · hace ${days} ${days === 1 ? 'día' : 'días'}${r.needBy ? ` · lo necesita para el ${C.date(r.needBy)}` : ''}</p>
+              </div>
+              <a href="orden-nueva.html?req=${r.code}" class="h-10 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium flex items-center gap-2 shrink-0">
+                <iconify-icon icon="solar:document-add-linear" class="text-lg"></iconify-icon> Cotizar y generar orden
+              </a>
+            </div>
+            <div class="mt-4 rounded-xl bg-ink-50/70 divide-y divide-ink-100 text-[13px]">
+              ${pending
+                .map(
+                  (l) => `
+                <div class="flex items-center gap-3 px-3 py-2">
+                  <span class="min-w-0 flex-1 truncate">${C.escape(l.product)}</span>
+                  <span class="text-ink-500 tabular-nums">${l.remaining}${l.remaining !== l.qty ? ` de ${l.qty}` : ''} ${l.unit}</span>
+                  <span class="font-mono text-[11px] text-ink-400 w-28 text-right">${l.code}</span>
+                </div>`
+                )
+                .join('')}
+            </div>
+          </article>`;
+            })
+            .join('')
+        : `<div class="card p-12 text-center">
+            <iconify-icon icon="solar:check-circle-linear" class="text-4xl text-emerald-500"></iconify-icon>
+            <p class="mt-3 font-medium">No hay requerimientos pendientes</p>
+            <p class="text-sm text-ink-500">Cuando alguien envíe uno a Logística aparecerá aquí.</p>
+          </div>`;
+    }
+
+    // ---------- Orders ----------
+    $('status-filter').innerHTML = ['Todas', 'En aprobación', ...C.orderStatuses].map((s) => `<option>${s}</option>`).join('');
+    $('status-filter').addEventListener('change', loadOrders);
+    let typing;
+    $('order-search').addEventListener('input', () => {
+      clearTimeout(typing);
+      typing = setTimeout(renderOrders, 150);
+    });
+
+    function loadOrders() {
+      $('order-rows').innerHTML = Array.from({ length: 5 }, () => `<tr>${['w-28', 'w-32', 'w-48', 'w-20 ml-auto', 'w-28', 'w-10'].map((w) => `<td class="px-5 py-4">${C.sk('h-3.5 ' + w)}</td>`).join('')}</tr>`).join('');
+      C.latency(450).then(renderOrders);
+    }
+
+    function renderOrders() {
+      const status = $('status-filter').value;
+      const term = C.norm($('order-search').value);
+      const items = C.orders
+        .filter((o) => status === 'Todas' || (status === 'En aprobación' ? ['Pendiente de Jefe/Gerente', 'Pendiente del socio'].includes(o.status) : o.status === status))
+        .filter((o) => !term || C.norm(`${o.code} ${o.reqCode} ${C.supplier(o.supplierId)?.name} ${C.findProject(o.projectId)?.alias}`).includes(term))
+        .sort((a, b) => b.date.localeCompare(a.date) || b.code.localeCompare(a.code));
+      $('order-rows').innerHTML = items.length
+        ? items
+            .map((o) => {
+              const p = C.findProject(o.projectId);
+              const sup = C.supplier(o.supplierId);
+              const mine = o.status === 'Pendiente de Logística';
+              return `
+          <tr class="fade-in hover:bg-ink-50/60 ${C.param('created') === o.code ? 'bg-brand-50/50' : ''}">
+            <td class="px-5 py-3.5"><a href="orden.html?oc=${o.code}" class="font-mono text-[13px] font-medium hover:text-brand-600">${o.code}</a><p class="text-[11px] text-ink-500">${o.type} · ${o.reqCode}</p></td>
+            <td class="px-5 py-3.5">${C.escape(p.alias)}<p class="text-[11px] text-ink-500">${C.date(o.date)}</p></td>
+            <td class="px-5 py-3.5">${C.escape(sup?.name || '—')}</td>
+            <td class="px-5 py-3.5 text-right tabular-nums">${C.money(C.orderTotals(o).total)}</td>
+            <td class="px-5 py-3.5"><span class="text-[11px] font-medium px-2 py-1 rounded-full whitespace-nowrap ${C.statusStyle(o.status)}">${o.status}</span></td>
+            <td class="px-5 py-3.5 text-right"><a href="orden.html?oc=${o.code}" class="text-[13px] font-medium ${mine ? 'text-brand-600 hover:text-brand-700' : 'text-ink-500 hover:text-ink-900'}">${mine ? 'Autorizar' : 'Ver'}</a></td>
+          </tr>`;
+            })
+            .join('')
+        : '<tr><td colspan="6" class="px-5 py-14 text-center text-ink-500">No hay órdenes con este filtro.</td></tr>';
+    }
+
+    renderCounters();
+    showTab(location.hash === '#orders' ? 'orders' : 'pending');
+  </script>
+</body>
+</html>
