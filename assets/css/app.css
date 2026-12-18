@@ -270,7 +270,12 @@ body {
   navigation: auto;
 }
 
+/* view-transition-name makes #topbar a stacking context: give it its own layer
+   so the header and the mobile tab bar stay above page content (cards, charts). */
 #topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
   view-transition-name: topbar;
 }
 
