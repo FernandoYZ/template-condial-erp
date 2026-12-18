@@ -216,10 +216,15 @@
       { key: 'orders', label: 'Órdenes', href: 'ordenes.html', icon: 'solar:document-text-linear' },
       { key: 'finance', label: 'Finanzas', icon: 'solar:wallet-money-linear', soon: true },
     ];
+    // Bottom tab bar (mobile): main sections plus Administración for admins.
+    const tabs = [
+      ...links.filter((l) => !l.soon).map((l) => (l.key === 'requests' ? { ...l, short: 'Requerim.' } : l)),
+      ...(C.user.isAdmin ? [{ key: 'admin', label: 'Admin', href: 'admin.html', icon: 'solar:settings-linear' }] : []),
+    ];
     host.innerHTML = `
       <header class="sticky top-0 z-40">
         <div class="glass border-x-0 border-t-0 !border-b-ink-200/60">
-          <div class="mx-auto max-w-[1400px] px-5 lg:px-8 h-16 flex items-center gap-6">
+          <div class="mx-auto max-w-[1400px] px-5 lg:px-8 h-16 flex items-center gap-3 md:gap-6">
             <a href="dashboard.html" class="flex items-center gap-2.5 shrink-0">
               <span class="grid place-items-center size-9 rounded-xl bg-ink-900 text-white font-semibold">C</span>
               <span class="leading-tight">
@@ -247,7 +252,7 @@
             <div class="ml-auto flex items-center gap-2">
               ${
                 C.user.isAdmin
-                  ? `<a href="admin.html" class="grid place-items-center size-9 rounded-xl transition ${
+                  ? `<a href="admin.html" class="hidden md:grid place-items-center size-9 rounded-xl transition ${
                       active === 'admin' ? 'bg-ink-900 text-white' : 'text-ink-600 hover:bg-ink-900/[.04]'
                     }" aria-label="Administración" title="Administración: proveedores y productos" ${active === 'admin' ? 'aria-current="page"' : ''}>
                       <iconify-icon icon="solar:settings-linear" class="text-xl"></iconify-icon>
@@ -271,7 +276,24 @@
             </div>
           </div>
         </div>
-      </header>`;
+      </header>
+      <nav class="tabbar md:hidden" aria-label="Navegación principal">
+        <div class="glass-strong border-x-0 border-b-0 !border-t-ink-200/60">
+          <div class="mx-auto max-w-md grid ${tabs.length === 5 ? 'grid-cols-5' : 'grid-cols-4'} px-2 pt-1.5 pb-1">
+            ${tabs
+              .map(
+                (l) => `<a href="${l.href}" ${l.key === active ? 'aria-current="page"' : ''} class="flex flex-col items-center gap-0.5 py-1 rounded-xl transition ${
+                  l.key === active ? 'text-brand-600' : 'text-ink-500 active:bg-ink-900/[.04]'
+                }">
+                  <iconify-icon icon="${l.key === active ? l.icon.replace('-linear', '-bold') : l.icon}" class="text-[22px]"></iconify-icon>
+                  <span class="text-[10.5px] ${l.key === active ? 'font-semibold' : 'font-medium'}">${l.short || l.label}</span>
+                </a>`
+              )
+              .join('')}
+          </div>
+        </div>
+      </nav>`;
+    document.body.classList.add('has-tabbar');
   };
 
   // Breadcrumb + project sub-navigation (views only; actions live as buttons).

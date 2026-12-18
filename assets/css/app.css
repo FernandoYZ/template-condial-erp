@@ -356,3 +356,52 @@ body {
     animation: none;
   }
 }
+
+/* Mobile tab bar (bottom navigation, below md). */
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 45;
+  padding-bottom: env(safe-area-inset-bottom);
+  view-transition-name: tabbar;
+}
+
+body.has-tabbar {
+  padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+}
+
+body.has-tabbar .toast-stack {
+  bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 768px) {
+  .tabbar {
+    display: none;
+  }
+
+  body.has-tabbar {
+    padding-bottom: 0;
+  }
+
+  body.has-tabbar .toast-stack {
+    bottom: 1.5rem;
+  }
+}
+
+/* Segmented controls never push the layout wider than the screen. */
+.segmented {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+
+.segmented::-webkit-scrollbar {
+  display: none;
+}
+
+.segmented > * {
+  flex-shrink: 0;
+}

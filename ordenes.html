@@ -151,7 +151,7 @@
                 <div class="flex items-center gap-3 px-3 py-2">
                   <span class="min-w-0 flex-1 truncate">${C.escape(l.product)}</span>
                   <span class="text-ink-500 tabular-nums">${l.remaining}${l.remaining !== l.qty ? ` de ${l.qty}` : ''} ${l.unit}</span>
-                  <span class="font-mono text-[11px] text-ink-400 w-28 text-right">${l.code}</span>
+                  <span class="hidden sm:block font-mono text-[11px] text-ink-400 w-28 text-right">${l.code}</span>
                 </div>`
                 )
                 .join('')}
