@@ -26,7 +26,10 @@ Open `index.html` in a browser (internet connection required for the CDNs), or s
 | `orden-nueva.html?req=<code>` | Generate an order: items to include (partial allowed), quote comparison with cheapest flag and selection rationale, order data, PI balance check, IGV |
 | `orden.html?oc=<code>` | Order detail: approval path (Logística → Jefe/Gerente → Socio → Finanzas), decision history, lock after partner approval. "Ver como (demo)" switches role to walk the flow |
 
-"Finanzas" is shown as "Próximamente" in the top bar.
+| `finanzas.html` | Finanzas tray: only orders with all approvals; to review, observed, pending payment and paid |
+| `expediente.html?oc=<code>` | Payment file: approvals from history, supplier invoice check (must match the order), observe / lift observation, total payment with tax deduction (detracción, retención), voucher required, duplicate-payment guard |
+
+Tax deduction rates and suggestions come from legacy usage and must be confirmed with Condial's Finanzas team.
 
 ## Simulated latency
 
@@ -39,5 +42,5 @@ Page navigations use cross-document View Transitions (Chrome, Edge, Safari 18.2+
 `assets/js/data.js` holds mock data shaped after the legacy tables (`proyectos`, `list_pi`,
 `requerimientos`, `requerimientos_detalles`). Projects marked `demo` are illustrative.
 
-Changes made in `admin.html`, submitted requirements and orders are stored in the browser (`localStorage`) so the requirement form sees them.
+Changes made in `admin.html`, submitted requirements, orders and payments are stored in the browser (`localStorage`) so the requirement form sees them.
 Use "Restablecer datos demo" in Administración to go back to the sample data.

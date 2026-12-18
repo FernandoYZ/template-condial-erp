@@ -122,6 +122,7 @@
     Rechazada: 'Rechazado',
     'Aprobada por socio': 'Finanzas',
     'En revisión de Finanzas': 'Finanzas',
+    'Observada por Finanzas': 'Finanzas',
     'Pendiente de pago': 'Finanzas',
     Pagada: 'Pagado',
   };
@@ -158,9 +159,32 @@
       Rechazada: 'bg-rose-50 text-rose-700',
       'Aprobada por socio': 'bg-emerald-50 text-emerald-700',
       'En revisión de Finanzas': 'bg-amber-50 text-amber-700',
+      'Observada por Finanzas': 'bg-rose-50 text-rose-700',
       'Pendiente de pago': 'bg-amber-50 text-amber-700',
       Pagada: 'bg-emerald-100 text-emerald-800',
     })[status] || 'bg-ink-100 text-ink-600';
+
+  // ---------- Finance helpers ----------
+  C.paymentOf = (orderCode) => C.payments.find((p) => p.orderCode === orderCode) || null;
+  C.isApprovedBySocio = (o) => o.history.some((e) => e.stage === 'Socio' && e.action === 'Aprobada');
+  // Required approvals for Finanzas (doc 05 §2): who and when, from the immutable history.
+  C.approvalChecks = (o) => [
+    { label: 'Logística autorizó', ev: [...o.history].reverse().find((e) => e.stage === 'Logística' && e.action === 'Autorizada') },
+    { label: 'Jefe/Gerente de Obra validó', ev: [...o.history].reverse().find((e) => e.stage === 'Jefe/Gerente de Obra' && e.action === 'Validada') },
+    { label: 'Socio aprobó', ev: [...o.history].reverse().find((e) => e.stage === 'Socio' && e.action === 'Aprobada') },
+  ];
+  C.nextPaymentCode = () => {
+    const seq = C.payments.map((p) => Number(p.code.split('-')[1])).reduce((a, b) => Math.max(a, b), 0) + 1;
+    return `CPF-${String(seq).padStart(4, '0')}-${String(new Date().getFullYear()).slice(2)}`;
+  };
+  C.round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+  // Suggested deduction from legacy usage; Finanzas confirms or changes it.
+  C.suggestDeduction = (o, total) => {
+    if (o.receipt === 'Recibo por honorarios' && total > 1500) return { type: 'Retención de renta (4.ª categoría)', why: 'Recibo por honorarios mayor a S/ 1,500.' };
+    if (o.type === 'Servicio' && o.receipt === 'Factura' && total > 700) return { type: 'Detracción', why: 'Servicio con factura mayor a S/ 700. Verifica el porcentaje según el tipo de servicio.' };
+    return null;
+  };
+  C.daysSince = (iso) => Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000));
 
   C.dateTime = (iso) =>
     new Date(iso).toLocaleString('es-PE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -214,12 +238,11 @@
       { key: 'projects', label: 'Proyectos', href: 'proyectos.html', icon: 'solar:buildings-2-linear' },
       { key: 'requests', label: 'Requerimientos', href: 'requerimientos.html', icon: 'solar:clipboard-list-linear' },
       { key: 'orders', label: 'Órdenes', href: 'ordenes.html', icon: 'solar:document-text-linear' },
-      { key: 'finance', label: 'Finanzas', icon: 'solar:wallet-money-linear', soon: true },
+      { key: 'finance', label: 'Finanzas', href: 'finanzas.html', icon: 'solar:wallet-money-linear' },
     ];
-    // Bottom tab bar (mobile): main sections plus Administración for admins.
+    // Bottom tab bar (mobile): the five main sections; Administración stays in the header.
     const tabs = [
       ...links.filter((l) => !l.soon).map((l) => (l.key === 'requests' ? { ...l, short: 'Requerim.' } : l)),
-      ...(C.user.isAdmin ? [{ key: 'admin', label: 'Admin', href: 'admin.html', icon: 'solar:settings-linear' }] : []),
     ];
     host.innerHTML = `
       <header class="sticky top-0 z-40">
@@ -252,7 +275,7 @@
             <div class="ml-auto flex items-center gap-2">
               ${
                 C.user.isAdmin
-                  ? `<a href="admin.html" class="hidden md:grid place-items-center size-9 rounded-xl transition ${
+                  ? `<a href="admin.html" class="grid place-items-center size-9 rounded-xl transition ${
                       active === 'admin' ? 'bg-ink-900 text-white' : 'text-ink-600 hover:bg-ink-900/[.04]'
                     }" aria-label="Administración" title="Administración: proveedores y productos" ${active === 'admin' ? 'aria-current="page"' : ''}>
                       <iconify-icon icon="solar:settings-linear" class="text-xl"></iconify-icon>

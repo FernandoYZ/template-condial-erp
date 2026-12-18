@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Finanzas · Condial ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body class="min-h-screen font-sans">
+  <div class="app-backdrop"></div>
+  <div id="topbar"></div>
+
+  <main class="mx-auto max-w-[1400px] px-5 lg:px-8 py-8 space-y-6">
+    <div>
+      <h1 class="text-[26px] font-semibold tracking-tight">Finanzas</h1>
+      <p class="mt-1 text-sm text-ink-500">Revisa el expediente de las órdenes aprobadas por el socio y registra su pago.</p>
+    </div>
+
+    <section id="counters" class="grid grid-cols-2 lg:grid-cols-4 gap-4"></section>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="segmented" role="tablist" id="tabs">
+        <button role="tab" data-tab="todo" aria-selected="true">Por atender <span id="tab-todo-n" class="ml-1 text-[10px] px-1.5 py-px rounded-full bg-brand-500 text-white"></span></button>
+        <button role="tab" data-tab="paid" aria-selected="false">Pagadas</button>
+      </div>
+      <label class="flex items-center gap-2 h-10 w-full sm:w-72 px-3 rounded-xl bg-white border border-ink-200 text-sm text-ink-500 sm:ml-auto">
+        <iconify-icon icon="solar:magnifer-linear"></iconify-icon>
+        <input id="search" class="bg-transparent outline-none w-full placeholder:text-ink-400" placeholder="Orden, proveedor, obra o N.º de pago" />
+      </label>
+    </div>
+
+    <section class="card overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead id="head"></thead>
+          <tbody id="rows" class="divide-y divide-ink-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <p id="not-enabled" class="text-[12px] text-ink-500 flex items-center gap-1.5"></p>
+  </main>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    const C = window.CONDIAL;
+    const $ = (id) => document.getElementById(id);
+    C.renderTopbar('finance');
+
+    // Only orders with every approval reach Finanzas (doc 05 §2).
+    const inFinance = () => C.orders.filter((o) => C.financeStatuses.includes(o.status) && C.isApprovedBySocio(o));
+    const TODO = ['Aprobada por socio', 'En revisión de Finanzas', 'Observada por Finanzas', 'Pendiente de pago'];
+    const approvedAt = (o) => C.approvalChecks(o)[2].ev?.at;
+    let tab = location.hash === '#paid' ? 'paid' : 'todo';
+    let statusFilter = null;
+
+    function renderCounters() {
+      const all = inFinance();
+      const month = new Date().toISOString().slice(0, 7);
+      const paidMonth = C.payments.filter((p) => p.date.startsWith(month));
+      const cards = [
+        { label: 'Por revisar', icon: 'solar:document-text-linear', value: all.filter((o) => ['Aprobada por socio', 'En revisión de Finanzas'].includes(o.status)).length, filter: ['Aprobada por socio', 'En revisión de Finanzas'] },
+        { label: 'Observadas', icon: 'solar:danger-triangle-linear', value: all.filter((o) => o.status === 'Observada por Finanzas').length, filter: ['Observada por Finanzas'] },
+        { label: 'Pendientes de pago', icon: 'solar:card-send-linear', value: all.filter((o) => o.status === 'Pendiente de pago').length, filter: ['Pendiente de pago'], sub: C.money(all.filter((o) => o.status === 'Pendiente de pago').reduce((s, o) => s + C.orderTotals(o).total, 0)) },
+        { label: 'Pagado este mes', icon: 'solar:wallet-money-linear', value: C.compact(paidMonth.reduce((s, p) => s + p.paid, 0)), paid: true, sub: `${paidMonth.length} ${paidMonth.length === 1 ? 'pago' : 'pagos'}` },
+      ];
+      $('counters').innerHTML = cards
+        .map(
+          (c, i) => `<button data-counter="${i}" class="card card-hover p-5 text-left">
+            <span class="grid place-items-center size-10 rounded-xl bg-brand-50 text-brand-600"><iconify-icon icon="${c.icon}" class="text-[22px]"></iconify-icon></span>
+            <p class="mt-4 text-[26px] font-semibold tracking-tight">${c.value}</p>
+            <p class="text-[13px] text-ink-600 mt-0.5">${c.label}${c.sub ? ` <span class="text-ink-400">· ${c.sub}</span>` : ''}</p>
+          </button>`
+        )
+        .join('');
+      $('counters').onclick = (e) => {
+        const b = e.target.closest('[data-counter]');
+        if (!b) return;
+        const c = cards[Number(b.dataset.counter)];
+        statusFilter = c.filter || null;
+        showTab(c.paid ? 'paid' : 'todo');
+      };
+      $('tab-todo-n').textContent = all.filter((o) => TODO.includes(o.status)).length;
+      const notYet = C.orders.filter((o) => ['Pendiente de Logística', 'Pendiente de Jefe/Gerente', 'Pendiente del socio'].includes(o.status)).length;
+      $('not-enabled').innerHTML = notYet ? `<iconify-icon icon="solar:info-circle-linear"></iconify-icon>${notYet} ${notYet === 1 ? 'orden sigue' : 'órdenes siguen'} en aprobación; llegan aquí cuando el socio las apruebe.` : '';
+    }
+
+    const HEADS = {
+      todo: ['Orden', 'Obra', 'Proveedor', 'Total', 'Estado', 'Espera', ''],
+      paid: ['Pago', 'Orden', 'Proveedor', 'Pagado', 'Fecha', 'Operación', ''],
+    };
+
+    function showTab(next) {
+      tab = next;
+      document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
+      history.replaceState(null, '', '#' + tab);
+      if (tab === 'paid') statusFilter = null;
+      $('head').innerHTML = `<tr class="text-left text-[11px] uppercase tracking-wider text-ink-400 bg-ink-50/60">${HEADS[tab]
+        .map((h) => `<th class="font-medium px-5 py-3 ${['Total', 'Pagado'].includes(h) ? 'text-right' : ''}">${h}</th>`)
+        .join('')}</tr>`;
+      $('rows').innerHTML = Array.from({ length: 4 }, () => `<tr>${HEADS[tab].map(() => `<td class="px-5 py-4">${C.sk('h-3.5 w-20')}</td>`).join('')}</tr>`).join('');
+      C.latency(450).then(renderRows);
+    }
+    $('tabs').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tab]');
+      if (b) {
+        statusFilter = null;
+        showTab(b.dataset.tab);
+      }
+    });
+    $('search').addEventListener('input', () => renderRows());
+
+    function renderRows() {
+      const term = C.norm($('search').value);
+      const highlight = C.param('paid');
+      let html = '';
+      if (tab === 'todo') {
+        const items = inFinance()
+          .filter((o) => TODO.includes(o.status) && (!statusFilter || statusFilter.includes(o.status)))
+          .filter((o) => !term || C.norm(`${o.code} ${C.supplier(o.supplierId)?.name} ${C.findProject(o.projectId)?.alias}`).includes(term))
+          .sort((a, b) => (approvedAt(a) || '').localeCompare(approvedAt(b) || ''));
+        html = items
+          .map((o) => {
+            const p = C.findProject(o.projectId);
+            const days = approvedAt(o) ? C.daysSince(approvedAt(o)) : 0;
+            const action = { 'Aprobada por socio': 'Revisar', 'En revisión de Finanzas': 'Continuar revisión', 'Observada por Finanzas': 'Ver observación', 'Pendiente de pago': 'Registrar pago' }[o.status];
+            return `<tr class="hover:bg-ink-50/60 fade-in">
+              <td class="px-5 py-3.5"><a href="expediente.html?oc=${o.code}" class="font-mono text-[13px] font-medium hover:text-brand-600">${o.code}</a><p class="text-[11px] text-ink-500">${o.receipt}</p></td>
+              <td class="px-5 py-3.5">${C.escape(p.alias)}</td>
+              <td class="px-5 py-3.5">${C.escape(C.supplier(o.supplierId)?.name || '—')}</td>
+              <td class="px-5 py-3.5 text-right tabular-nums font-medium">${C.money(C.orderTotals(o).total)}</td>
+              <td class="px-5 py-3.5"><span class="text-[11px] font-medium px-2 py-1 rounded-full whitespace-nowrap ${C.statusStyle(o.status)}">${o.status}</span></td>
+              <td class="px-5 py-3.5 text-[12px] ${days > 7 ? 'text-rose-600 font-medium' : 'text-ink-500'}">${days} ${days === 1 ? 'día' : 'días'}</td>
+              <td class="px-5 py-3.5 text-right"><a href="expediente.html?oc=${o.code}" class="inline-flex items-center gap-1 h-8 px-3 rounded-lg text-[13px] font-medium whitespace-nowrap ${o.status === 'Pendiente de pago' ? 'bg-brand-500 hover:bg-brand-600 text-white' : 'bg-white border border-ink-200 hover:border-ink-300'}">${action}</a></td>
+            </tr>`;
+          })
+          .join('');
+      } else {
+        const items = C.payments
+          .filter((p) => !term || C.norm(`${p.code} ${p.orderCode} ${p.operation} ${C.supplier(C.orderByCode(p.orderCode)?.supplierId)?.name}`).includes(term))
+          .sort((a, b) => b.at.localeCompare(a.at));
+        html = items
+          .map((p) => {
+            const o = C.orderByCode(p.orderCode);
+            return `<tr class="fade-in ${p.code === highlight ? 'bg-brand-50/50' : 'hover:bg-ink-50/60'}">
+              <td class="px-5 py-3.5 font-mono text-[13px] font-medium">${p.code}</td>
+              <td class="px-5 py-3.5"><a href="expediente.html?oc=${p.orderCode}" class="font-mono text-[13px] hover:text-brand-600">${p.orderCode}</a></td>
+              <td class="px-5 py-3.5">${C.escape(C.supplier(o?.supplierId)?.name || '—')}</td>
+              <td class="px-5 py-3.5 text-right tabular-nums font-medium">${C.money(p.paid)}${p.deduction.amount ? `<p class="text-[11px] font-normal text-ink-500">${p.deduction.type.split(' (')[0]} ${C.money(p.deduction.amount)}</p>` : ''}</td>
+              <td class="px-5 py-3.5">${C.date(p.date)}</td>
+              <td class="px-5 py-3.5 text-[12px] text-ink-600">${p.method}${p.operation ? ` · ${C.escape(p.operation)}` : ''}</td>
+              <td class="px-5 py-3.5 text-right"><span class="inline-flex items-center gap-1 text-[12px] text-ink-500"><iconify-icon icon="solar:paperclip-linear"></iconify-icon>${C.escape(p.voucher)}</span></td>
+            </tr>`;
+          })
+          .join('');
+      }
+      $('rows').innerHTML =
+        html ||
+        `<tr><td colspan="7" class="px-5 py-14 text-center text-ink-500">${tab === 'todo' ? 'No hay órdenes por atender. Todo al día.' : 'Aún no hay pagos registrados.'}</td></tr>`;
+    }
+
+    renderCounters();
+    showTab(tab);
+  </script>
+</body>
+</html>

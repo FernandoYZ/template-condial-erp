@@ -134,14 +134,15 @@
       { key: 'Socio', label: 'Decisión del Socio', pending: 'Pendiente del socio' },
       { key: 'Finanzas', label: 'Finanzas', pending: 'Aprobada por socio' },
     ];
-    const ORDER = ['En preparación', 'Pendiente de Logística', 'Pendiente de Jefe/Gerente', 'Pendiente del socio', 'Aprobada por socio', 'En revisión de Finanzas', 'Pendiente de pago', 'Pagada'];
+    const ORDER = ['En preparación', 'Pendiente de Logística', 'Pendiente de Jefe/Gerente', 'Pendiente del socio', 'Aprobada por socio', 'En revisión de Finanzas', 'Observada por Finanzas', 'Pendiente de pago', 'Pagada'];
 
     function stepState(i) {
       if (i === 0) return order.status === 'En preparación' ? 'current' : 'done';
       if (order.status === 'Rechazada') return i <= 2 ? 'done' : i === 3 ? 'rejected' : 'blocked';
       const idx = ORDER.indexOf(order.status);
       const stepIdx = ORDER.indexOf(STEPS[i].pending);
-      if (order.status === 'Pagada' && i === 4) return 'done';
+      // Finanzas is done only once the payment is registered.
+      if (i === 4) return order.status === 'Pagada' ? 'done' : idx >= stepIdx ? 'current' : 'todo';
       return idx > stepIdx ? 'done' : idx === stepIdx ? 'current' : 'todo';
     }
 
@@ -205,7 +206,7 @@
     function waitingText(role) {
       const s = order.status;
       if (s === 'Rechazada') return '';
-      if (['Aprobada por socio', 'En revisión de Finanzas', 'Pendiente de pago'].includes(s)) return role === 'Finanzas' ? 'El módulo de Finanzas (registro del pago) estará en la siguiente fase.' : 'Esperando a Finanzas.';
+      if (['Aprobada por socio', 'En revisión de Finanzas', 'Observada por Finanzas', 'Pendiente de pago'].includes(s)) return role === 'Finanzas' ? `FINANCE_LINK` : `En Finanzas: ${s.toLowerCase()}.`;
       if (s === 'Pagada') return '';
       const who = { 'En preparación': 'Logística', 'Pendiente de Logística': 'Logística', 'Pendiente de Jefe/Gerente': 'el Jefe/Gerente de Obra', 'Pendiente del socio': 'el Socio' }[s];
       return `Esperando a ${who}. Con el rol ${role} no hay acciones disponibles en esta etapa.`;
@@ -216,6 +217,10 @@
       const acts = actionsFor(role);
       if (!acts.length) {
         const t = waitingText(role);
+        if (t === 'FINANCE_LINK') {
+          $('actions').innerHTML = `<a href="expediente.html?oc=${order.code}" class="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium"><iconify-icon icon="solar:wallet-money-linear" class="text-lg"></iconify-icon>Abrir expediente de pago</a>`;
+          return;
+        }
         $('actions').innerHTML = t ? `<p class="text-[13px] text-ink-500 flex items-center gap-1.5"><iconify-icon icon="solar:info-circle-linear"></iconify-icon>${t}</p>` : '';
         return;
       }
@@ -279,10 +284,11 @@
       $('subtitle').innerHTML = `${order.type} · <a class="hover:text-brand-600" href="proyecto.html?id=${project.id}">${C.escape(project.alias)}</a> · requerimiento <span class="font-mono">${order.reqCode}</span>${req ? ` (${C.escape(req.requester)})` : ''}`;
 
       const locked = ORDER.indexOf(order.status) >= ORDER.indexOf('Aprobada por socio');
+      const pay = C.paymentOf(order.code);
       $('lock').classList.toggle('hidden', !locked);
       const rejection = order.status === 'Rechazada' ? lastEvent('Socio', ['Rechazada']) : null;
       $('banner').innerHTML = locked
-        ? `<div class="rounded-2xl bg-ink-900 text-white p-4 flex items-start gap-3"><iconify-icon icon="solar:lock-keyhole-bold" class="text-xl text-brand-400 mt-0.5"></iconify-icon><div><p class="font-medium text-sm">Aprobada por el socio: esta orden ya no se puede modificar.</p><p class="text-[12px] text-white/60">Proveedor, importe y detalle quedan tal como se aprobaron. Cualquier corrección debe seguir el mecanismo que defina Condial.</p></div></div>`
+        ? `<div class="rounded-2xl bg-ink-900 text-white p-4 flex items-start gap-3"><iconify-icon icon="solar:lock-keyhole-bold" class="text-xl text-brand-400 mt-0.5"></iconify-icon><div><p class="font-medium text-sm">Aprobada por el socio: esta orden ya no se puede modificar.</p><p class="text-[12px] text-white/60">Proveedor, importe y detalle quedan tal como se aprobaron. Cualquier corrección debe seguir el mecanismo que defina Condial.</p>${pay ? `<a href="expediente.html?oc=${order.code}" class="mt-2 inline-flex items-center gap-1.5 text-[12px] text-brand-300 hover:text-brand-200"><iconify-icon icon="solar:check-circle-bold"></iconify-icon>Pagada: ${pay.code} · ${C.money(pay.paid)} el ${C.date(pay.date)}</a>` : ''}</div></div>`
         : rejection
           ? `<div class="rounded-2xl bg-rose-50 border border-rose-100 p-4 flex flex-wrap items-start gap-3"><iconify-icon icon="solar:close-circle-bold" class="text-xl text-rose-500 mt-0.5"></iconify-icon><div class="flex-1 min-w-[240px]"><p class="font-medium text-sm text-rose-900">Rechazada por ${C.escape(rejection.user)} el ${C.dateTime(rejection.at)}</p><p class="text-[13px] text-rose-800 mt-0.5">${rejection.comment ? `Motivo: ${C.escape(rejection.comment)}` : 'Sin motivo registrado.'}</p><p class="text-[11px] text-rose-700/80 mt-1">No llega a Finanzas. Los ítems vuelven a quedar pendientes en el requerimiento; la decisión se conserva en el historial.</p></div>${req ? `<a href="orden-nueva.html?req=${req.code}" class="h-9 px-3 rounded-lg bg-white border border-rose-200 text-rose-700 text-[13px] font-medium flex items-center gap-1.5 hover:bg-rose-100"><iconify-icon icon="solar:document-add-linear"></iconify-icon>Generar nueva orden</a>` : ''}</div>`
           : '';

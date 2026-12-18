@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expediente · Condial ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body class="min-h-screen font-sans">
+  <div class="app-backdrop"></div>
+  <div id="topbar"></div>
+
+  <main class="mx-auto max-w-[1300px] px-5 lg:px-8 py-8 space-y-6">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <a href="finanzas.html" class="inline-flex items-center gap-1 text-sm text-ink-500 hover:text-ink-900"><iconify-icon icon="solar:arrow-left-linear"></iconify-icon> Finanzas</a>
+        <div class="mt-2 flex flex-wrap items-center gap-3">
+          <h1 class="text-[26px] font-semibold tracking-tight">Expediente <span id="title" class="font-mono"></span></h1>
+          <span id="status" class="text-[12px] font-medium px-2.5 py-1 rounded-full"></span>
+        </div>
+        <p id="subtitle" class="mt-1 text-sm text-ink-500"></p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="h-9 px-3 rounded-xl border border-dashed border-ink-300 text-[12px] text-ink-500 flex items-center gap-1.5">Actúas como <b class="font-medium text-ink-800">Finanzas</b> <span class="text-[10px] px-1 rounded bg-ink-100">demo</span></span>
+        <a id="order-link" class="h-9 px-3 rounded-xl bg-white border border-ink-200 hover:border-ink-300 text-sm font-medium flex items-center gap-1.5">
+          <iconify-icon icon="solar:document-text-linear" class="text-base"></iconify-icon> Ver orden
+        </a>
+      </div>
+    </div>
+
+    <div id="skeleton" class="grid grid-cols-1 lg:grid-cols-3 gap-6"></div>
+
+    <div id="content" class="hidden grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      <div class="lg:col-span-2 space-y-6">
+        <section class="card p-6">
+          <h2 class="text-base font-semibold tracking-tight">Autorizaciones</h2>
+          <p class="text-xs text-ink-500 mt-0.5">Tomadas del historial de la orden; Finanzas no puede modificarlas.</p>
+          <ul id="approvals" class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3"></ul>
+        </section>
+
+        <section class="card overflow-hidden">
+          <div class="p-6 pb-3 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="text-base font-semibold tracking-tight">Orden</h2>
+              <p id="order-meta" class="text-xs text-ink-500 mt-0.5"></p>
+            </div>
+            <div id="supplier" class="text-right text-sm"></div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-left text-[11px] uppercase tracking-wider text-ink-400 bg-ink-50/60">
+                  <th class="font-medium px-6 py-3">Detalle</th>
+                  <th class="font-medium px-3 py-3">Código PI</th>
+                  <th class="font-medium px-3 py-3 text-right">Cantidad</th>
+                  <th class="font-medium px-6 py-3 text-right">Importe</th>
+                </tr>
+              </thead>
+              <tbody id="lines" class="divide-y divide-ink-100"></tbody>
+              <tfoot id="totals"></tfoot>
+            </table>
+          </div>
+        </section>
+
+        <section class="card p-6">
+          <h2 class="text-base font-semibold tracking-tight">Documentos de respaldo</h2>
+          <ul id="docs" class="mt-4 space-y-2"></ul>
+        </section>
+
+        <section class="card p-6">
+          <h2 class="text-base font-semibold tracking-tight">Historial</h2>
+          <ol id="history" class="mt-4 space-y-4"></ol>
+        </section>
+      </div>
+
+      <aside class="lg:sticky lg:top-24">
+        <section id="panel" class="glass-strong rounded-3xl shadow-soft p-6"></section>
+      </aside>
+    </div>
+  </main>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    const C = window.CONDIAL;
+    const $ = (id) => document.getElementById(id);
+    C.renderTopbar('finance');
+
+    const order = C.orderByCode(C.param('oc'));
+    if (!order) {
+      document.querySelector('main').innerHTML = '<div class="card p-10 text-center"><p class="font-medium">Orden no encontrada</p><a href="finanzas.html" class="text-sm text-brand-600">Volver a Finanzas</a></div>';
+      throw new Error('order not found');
+    }
+    const project = C.findProject(order.projectId);
+    const supplier = C.supplier(order.supplierId);
+    const account = supplier && order.accountIndex != null ? supplier.accounts[order.accountIndex] : null;
+    const totals = C.orderTotals(order);
+    const total = C.round2(totals.total);
+    const FIN_USER = 'Carlo Chávez';
+    const today = new Date().toISOString().slice(0, 10);
+
+    $('skeleton').innerHTML = `<div class="lg:col-span-2 space-y-6">${[3, 5, 3].map((n) => `<div class="card p-6 space-y-3">${C.sk('h-5 w-48')}${Array.from({ length: n }, () => C.sk('h-4 w-full')).join('')}</div>`).join('')}</div>
+      <div class="card p-6 space-y-3 h-fit">${C.sk('h-5 w-40')}${Array.from({ length: 5 }, () => C.sk('h-10 w-full rounded-xl')).join('')}</div>`;
+
+    // Every status change appends to the history; nothing is overwritten.
+    function move(to, action, comment = '') {
+      order.status = to;
+      order.history.push({ stage: 'Finanzas', action, user: FIN_USER, at: new Date().toISOString(), comment });
+      C.persist();
+    }
+
+    // ---------- Read-only blocks ----------
+    function renderStatic() {
+      document.title = `Expediente ${order.code} · Condial ERP`;
+      $('title').textContent = order.code;
+      $('status').className = `text-[12px] font-medium px-2.5 py-1 rounded-full ${C.statusStyle(order.status)}`;
+      $('status').textContent = order.status;
+      $('subtitle').innerHTML = `${order.type} · ${C.escape(project.alias)} · requerimiento <span class="font-mono">${order.reqCode}</span>`;
+      $('order-link').href = `orden.html?oc=${order.code}`;
+
+      $('approvals').innerHTML = C.approvalChecks(order)
+        .map(
+          (c) => `<li class="rounded-2xl border p-3 ${c.ev ? 'border-emerald-200 bg-emerald-50/50' : 'border-rose-200 bg-rose-50'}">
+            <iconify-icon icon="${c.ev ? 'solar:check-circle-bold' : 'solar:close-circle-bold'}" class="text-xl ${c.ev ? 'text-emerald-500' : 'text-rose-500'}"></iconify-icon>
+            <p class="mt-1 text-[13px] font-medium">${c.label}</p>
+            <p class="text-[11px] text-ink-500">${c.ev ? `${C.escape(c.ev.user)} · ${C.dateTime(c.ev.at)}` : 'Falta esta autorización'}</p>
+          </li>`
+        )
+        .join('');
+
+      $('order-meta').textContent = `${C.date(order.date)} · ${order.payment} · comprobante: ${order.receipt}`;
+      $('supplier').innerHTML = supplier
+        ? `<p class="font-medium">${C.escape(supplier.name)}</p><p class="text-[11px] text-ink-500">${supplier.doc}</p><p class="text-[11px] text-ink-500">${account ? `${C.escape(account.bank)} · ${C.escape(account.number)}${account.cci ? '' : ' · <span class="text-amber-700">sin CCI</span>'}` : '<span class="text-rose-600">Sin cuenta asignada</span>'}</p>`
+        : '';
+      $('lines').innerHTML = order.lines
+        .map(
+          (l) => `<tr><td class="px-6 py-3">${C.escape(l.product)}</td><td class="px-3 py-3 font-mono text-[12px] text-ink-600">${l.code}</td>
+          <td class="px-3 py-3 text-right tabular-nums">${l.qty} ${l.unit}</td><td class="px-6 py-3 text-right tabular-nums">${C.money(l.qty * l.price)}</td></tr>`
+        )
+        .join('');
+      $('totals').innerHTML = `
+        <tr class="border-t border-ink-200"><td colspan="3" class="px-6 pt-3 text-right text-ink-500">Subtotal</td><td class="px-6 pt-3 text-right tabular-nums">${C.money(totals.subtotal)}</td></tr>
+        <tr><td colspan="3" class="px-6 py-1 text-right text-ink-500">IGV</td><td class="px-6 py-1 text-right tabular-nums">${C.money(totals.igv)}</td></tr>
+        <tr><td colspan="3" class="px-6 pb-4 text-right font-medium">Total de la orden</td><td class="px-6 pb-4 text-right text-lg font-semibold tabular-nums">${C.money(total)}</td></tr>`;
+
+      const quote = order.quotes[order.selectedQuote];
+      const pay = C.paymentOf(order.code);
+      const docs = [
+        quote?.file && { icon: 'solar:document-text-linear', label: 'Cotización seleccionada', file: quote.file },
+        order.invoice && { icon: 'solar:bill-list-linear', label: `${order.invoice.type} ${order.invoice.number}`, file: order.invoice.file || 'Sin archivo' },
+        pay && { icon: 'solar:card-recive-linear', label: `Voucher de pago ${pay.code}`, file: pay.voucher },
+        pay?.deduction.proof && { icon: 'solar:card-recive-linear', label: `Constancia de ${pay.deduction.type.toLowerCase()}`, file: pay.deduction.proof },
+      ].filter(Boolean);
+      $('docs').innerHTML = docs
+        .map(
+          (d) => `<li class="flex items-center gap-3 rounded-xl border border-ink-100 px-3 py-2.5">
+            <span class="grid place-items-center size-9 rounded-lg bg-ink-50 text-ink-600"><iconify-icon icon="${d.icon}" class="text-lg"></iconify-icon></span>
+            <span class="min-w-0 flex-1"><span class="block text-[13px] font-medium">${C.escape(d.label)}</span><span class="block text-[11px] text-ink-500 truncate">${C.escape(d.file)}</span></span>
+            <button class="text-[12px] text-brand-600 hover:text-brand-700" onclick="CONDIAL.toast('info', 'En la demo los archivos no se descargan.', 'Documento')">Ver</button>
+          </li>`
+        )
+        .join('');
+
+      $('history').innerHTML = [...order.history]
+        .reverse()
+        .map((e) => {
+          const bad = /Rechazada|Devuelta|Observada/.test(e.action);
+          return `<li class="flex gap-3"><span class="mt-1 size-2 rounded-full shrink-0 ${bad ? 'bg-rose-500' : e.stage === 'Finanzas' ? 'bg-emerald-500' : 'bg-brand-500'}"></span>
+            <div class="min-w-0"><p class="text-[13px]"><span class="font-medium">${C.escape(e.action)}</span> · ${C.escape(e.stage)}</p>
+            <p class="text-[11px] text-ink-500">${C.escape(e.user)} · ${C.dateTime(e.at)}</p>
+            ${e.comment ? `<p class="mt-1 text-[12px] text-ink-600 rounded-lg bg-ink-50 px-2.5 py-1.5">${C.escape(e.comment)}</p>` : ''}</div></li>`;
+        })
+        .join('');
+    }
+
+    // ---------- Action panel (depends on status) ----------
+    const setBlocked = (btn, blocked) => {
+      btn.setAttribute('aria-disabled', String(blocked));
+      btn.classList.toggle('btn-blocked', blocked);
+    };
+    const listBox = (tone, title, items) =>
+      `<div class="rounded-2xl p-4 text-[13px] ${{ error: 'bg-rose-50 text-rose-800', warn: 'bg-amber-50 text-amber-900', ok: 'bg-emerald-50 text-emerald-800' }[tone]}">
+        <p class="font-semibold flex items-center gap-1.5"><iconify-icon icon="${{ error: 'solar:close-circle-bold', warn: 'solar:danger-triangle-bold', ok: 'solar:check-circle-bold' }[tone]}" class="${{ error: 'text-rose-500', warn: 'text-amber-500', ok: 'text-emerald-500' }[tone]}"></iconify-icon>${title}</p>
+        ${items.length ? `<ul class="mt-1.5 space-y-1 list-disc pl-5">${items.map((m) => `<li>${C.escape(m)}</li>`).join('')}</ul>` : ''}
+      </div>`;
+
+    function renderPanel() {
+      const panel = $('panel');
+      const enabled = C.financeStatuses.includes(order.status) && C.approvalChecks(order).every((c) => c.ev);
+      if (!enabled) {
+        panel.innerHTML = `<h2 class="text-base font-semibold tracking-tight">No habilitada para Finanzas</h2>
+          <p class="mt-2 text-sm text-ink-600">${order.status === 'Rechazada' ? 'El socio rechazó esta orden; no se paga.' : 'Faltan autorizaciones del flujo. Llegará aquí cuando el socio la apruebe.'}</p>`;
+        return;
+      }
+      ({
+        'Aprobada por socio': panelStart,
+        'En revisión de Finanzas': panelReview,
+        'Observada por Finanzas': panelObserved,
+        'Pendiente de pago': panelPay,
+        Pagada: panelPaid,
+      })[order.status](panel);
+    }
+
+    function panelStart(panel) {
+      panel.innerHTML = `<h2 class="text-base font-semibold tracking-tight">Habilitada para Finanzas</h2>
+        <p class="mt-2 text-sm text-ink-600">Las tres autorizaciones están completas. Inicia la revisión para registrar el comprobante del proveedor y validar el expediente.</p>
+        <button id="start" class="mt-5 w-full h-11 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-medium flex items-center justify-center gap-2"><iconify-icon icon="solar:magnifer-linear" class="text-lg"></iconify-icon>Iniciar revisión</button>`;
+      $('start').onclick = () => {
+        move('En revisión de Finanzas', 'Revisión iniciada');
+        C.toast('info', 'Registra el comprobante del proveedor y revisa el expediente.', 'Revisión iniciada');
+        render();
+      };
+    }
+
+    // Review: supplier invoice + checks. "Conforme" is blocked while there are errors.
+    function panelReview(panel) {
+      const inv = order.invoice || { type: order.receipt, number: '', date: '', amount: total, file: '' };
+      panel.innerHTML = `
+        <h2 class="text-base font-semibold tracking-tight">Revisión del expediente</h2>
+        <p class="text-xs text-ink-500 mt-0.5">Comprobante que emitió el proveedor por esta orden.</p>
+        <div class="mt-4 grid grid-cols-2 gap-3">
+          <div class="col-span-2"><label class="label" for="i-type">Tipo</label><select id="i-type" class="field">${C.receiptTypes.map((r) => `<option ${r === inv.type ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+          <div><label class="label" for="i-number">Serie y número</label><input id="i-number" class="field font-mono uppercase" placeholder="F001-00012345" value="${C.escape(inv.number)}" /></div>
+          <div><label class="label" for="i-date">Fecha de emisión</label><input id="i-date" type="date" class="field" value="${inv.date}" max="${today}" /></div>
+          <div class="col-span-2"><label class="label" for="i-amount">Importe total del comprobante (S/)</label><input id="i-amount" type="number" step="0.01" min="0" class="field tabular-nums" value="${inv.amount}" /></div>
+          <label class="col-span-2 text-[13px] text-ink-600 flex items-center gap-2 cursor-pointer rounded-xl border border-dashed border-ink-300 px-3 py-2.5 hover:bg-white">
+            <iconify-icon icon="solar:paperclip-linear" class="text-lg text-ink-400"></iconify-icon><span id="i-file-name" class="truncate">${inv.file ? C.escape(inv.file) : 'Adjuntar comprobante (PDF o XML)'}</span>
+            <input id="i-file" type="file" class="hidden" accept=".pdf,.xml,image/*" />
+          </label>
+        </div>
+        <div id="checks" class="mt-4"></div>
+        <div class="mt-4 grid gap-2">
+          <button id="ok" class="h-11 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-medium flex items-center justify-center gap-2"><iconify-icon icon="solar:check-circle-linear" class="text-lg"></iconify-icon>Conforme, pasar a pago</button>
+          <button id="observe" class="h-11 rounded-xl bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 text-sm font-medium">Observar expediente</button>
+        </div>
+        <div id="observe-form" class="hidden mt-3"></div>`;
+      let fileName = inv.file;
+
+      const read = () => ({ type: $('i-type').value, number: $('i-number').value.trim().toUpperCase(), date: $('i-date').value, amount: C.round2($('i-amount').value), file: fileName });
+      const check = () => {
+        const v = read();
+        const errors = [];
+        const warns = [];
+        if (!/^[A-Z0-9]{4}-\d{1,8}$/.test(v.number)) errors.push('Serie y número con formato F001-00012345');
+        if (!v.date) errors.push('Fecha de emisión del comprobante');
+        else if (v.date > today) errors.push('La fecha de emisión no puede ser futura');
+        if (Math.abs(v.amount - total) >= 0.01) errors.push(`El comprobante (${C.money(v.amount)}) no coincide con la orden (${C.money(total)}). La orden aprobada no se modifica: obsérvala.`);
+        if (!v.file) errors.push('Adjunta el comprobante');
+        if (v.type !== order.receipt) warns.push(`La orden indicaba ${order.receipt}; el proveedor emitió ${v.type}`);
+        if (!account) warns.push('El proveedor no tiene cuenta asignada en la orden');
+        else if (!account.cci) warns.push('La cuenta del proveedor no tiene CCI');
+        $('checks').innerHTML = errors.length ? listBox('error', 'Para dar conformidad falta:', errors) : warns.length ? listBox('warn', 'Conforme posible. Revisa:', warns) : listBox('ok', 'Expediente conforme', []);
+        setBlocked($('ok'), errors.length > 0);
+        return { v, errors };
+      };
+      ['i-type', 'i-number', 'i-date', 'i-amount'].forEach((id) => $(id).addEventListener('input', check));
+      $('i-type').addEventListener('change', check);
+      $('i-file').addEventListener('change', (e) => {
+        fileName = e.target.files[0]?.name || '';
+        $('i-file-name').textContent = fileName || 'Adjuntar comprobante (PDF o XML)';
+        check();
+      });
+      check();
+
+      $('ok').onclick = () => {
+        const { v, errors } = check();
+        if (errors.length) return C.toast(/no coincide/.test(errors.join()) ? 'error' : 'warning', errors[0], 'No se puede dar conformidad');
+        order.invoice = v;
+        move('Pendiente de pago', 'Conforme para pago', `${v.type} ${v.number} conforme.`);
+        C.toast('success', 'El expediente quedó listo para registrar el pago.', 'Conforme');
+        render();
+      };
+      $('observe').onclick = () => {
+        const f = $('observe-form');
+        f.classList.remove('hidden');
+        f.innerHTML = `<label class="label" for="obs">Observación (obligatoria)</label>
+          <textarea id="obs" rows="3" class="field resize-none" placeholder="Qué está mal y qué debe corregirse"></textarea>
+          <button id="obs-confirm" class="mt-2 w-full h-10 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium">Confirmar observación</button>`;
+        $('obs').focus();
+        $('obs-confirm').onclick = () => {
+          const text = $('obs').value.trim();
+          if (!text) {
+            $('obs').classList.add('is-invalid');
+            return C.toast('warning', 'Escribe la observación para que se sepa qué corregir.', 'Falta la observación');
+          }
+          const v = read();
+          if (v.number) order.invoice = v;
+          move('Observada por Finanzas', 'Observada', text);
+          C.toast('warning', 'El expediente quedó observado; no se pagará hasta levantar la observación.', 'Observada');
+          render();
+        };
+      };
+    }
+
+    function panelObserved(panel) {
+      const obs = [...order.history].reverse().find((e) => e.stage === 'Finanzas' && e.action === 'Observada');
+      panel.innerHTML = `
+        <h2 class="text-base font-semibold tracking-tight">Expediente observado</h2>
+        <div class="mt-3 rounded-2xl bg-rose-50 p-4 text-[13px] text-rose-900">
+          <p class="font-medium">${C.escape(obs?.user || '')} · ${obs ? C.dateTime(obs.at) : ''}</p>
+          <p class="mt-1">${C.escape(obs?.comment || '')}</p>
+        </div>
+        <p class="mt-3 text-[11px] text-ink-500">Quién subsana y con qué estados es un punto pendiente con Condial. En la demo, Finanzas levanta la observación cuando se corrige.</p>
+        <label class="label !mt-4" for="fix">¿Qué se corrigió?</label>
+        <textarea id="fix" rows="2" class="field resize-none" placeholder="Ej.: el proveedor emitió una nueva factura"></textarea>
+        <button id="lift" class="mt-3 w-full h-11 rounded-xl bg-ink-900 hover:bg-ink-800 text-white font-medium">Levantar observación y volver a revisar</button>`;
+      $('lift').onclick = () => {
+        const text = $('fix').value.trim();
+        if (!text) {
+          $('fix').classList.add('is-invalid');
+          return C.toast('warning', 'Indica qué se corrigió; queda en el historial.', 'Falta el detalle');
+        }
+        move('En revisión de Finanzas', 'Observación levantada', text);
+        C.toast('success', 'Vuelve a revisar el comprobante.', 'Observación levantada');
+        render();
+      };
+    }
+
+    // Payment: total of the order minus the tax deduction; amount paid must match (doc 05 §4 and §6).
+    function panelPay(panel) {
+      const suggestion = C.suggestDeduction(order, total);
+      panel.innerHTML = `
+        <div class="flex items-center justify-between"><h2 class="text-base font-semibold tracking-tight">Registrar pago</h2><span class="font-mono text-[12px] text-ink-500">${C.nextPaymentCode()}</span></div>
+        <p class="text-xs text-ink-500 mt-0.5">Pago total de la orden. Sin pagos parciales en esta fase.</p>
+        <div class="mt-4 rounded-2xl bg-white border border-ink-100 p-3 text-[13px] space-y-1">
+          <div class="flex justify-between"><span class="text-ink-500">Comprobante</span><span class="font-medium">${C.escape(order.invoice ? order.invoice.number : '—')}</span></div>
+          <div class="flex justify-between"><span class="text-ink-500">Total de la orden</span><span class="tabular-nums font-medium">${C.money(total)}</span></div>
+        </div>
+        <div class="mt-4 space-y-3">
+          <div class="grid grid-cols-3 gap-3">
+            <div class="col-span-2"><label class="label" for="d-type">Deducción</label><select id="d-type" class="field">${C.deductionTypes.map((d) => `<option>${d.value}</option>`).join('')}</select></div>
+            <div><label class="label" for="d-rate">%</label><input id="d-rate" type="number" step="0.01" min="0" max="100" class="field tabular-nums" value="0" /></div>
+          </div>
+          <div id="d-suggest"></div>
+          <div id="d-proof-wrap" class="hidden"><label class="label" for="d-proof">N.º de constancia de depósito</label><input id="d-proof" class="field" placeholder="Constancia de detracción (opcional en la demo)" /></div>
+          <div class="rounded-2xl bg-ink-50 p-3 text-[13px] space-y-1">
+            <div class="flex justify-between"><span class="text-ink-500">Deducción</span><span id="d-amount" class="tabular-nums"></span></div>
+            <div class="flex justify-between font-medium"><span>Neto a pagar al proveedor</span><span id="net" class="tabular-nums"></span></div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="label" for="p-date">Fecha de pago</label><input id="p-date" type="date" class="field" value="${today}" max="${today}" /></div>
+            <div><label class="label" for="p-method">Medio</label><select id="p-method" class="field">${C.payoutMethods.map((m) => `<option>${m}</option>`).join('')}</select></div>
+          </div>
+          <p class="text-[11px] text-ink-500">Destino: ${account ? `${C.escape(account.bank)} · ${C.escape(account.number)}${account.cci ? ` · CCI ${account.cci}` : ''}` : '<span class="text-rose-600">sin cuenta asignada</span>'}</p>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="label" for="p-op">N.º de operación</label><input id="p-op" class="field font-mono" /></div>
+            <div><label class="label" for="p-commission">Comisión bancaria</label><input id="p-commission" type="number" step="0.01" min="0" class="field tabular-nums" value="0" /></div>
+          </div>
+          <div><label class="label" for="p-paid">Importe pagado (S/)</label><input id="p-paid" type="number" step="0.01" min="0" class="field tabular-nums" /></div>
+          <label class="text-[13px] text-ink-600 flex items-center gap-2 cursor-pointer rounded-xl border border-dashed border-ink-300 px-3 py-2.5 hover:bg-white">
+            <iconify-icon icon="solar:paperclip-linear" class="text-lg text-ink-400"></iconify-icon><span id="p-file-name" class="truncate">Adjuntar voucher o constancia (obligatorio)</span>
+            <input id="p-file" type="file" class="hidden" accept=".pdf,image/*" />
+          </label>
+          <div><label class="label" for="p-notes">Observaciones</label><textarea id="p-notes" rows="2" class="field resize-none"></textarea></div>
+        </div>
+        <div id="pay-checks" class="mt-4"></div>
+        <button id="pay" class="mt-4 w-full h-11 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-medium flex items-center justify-center gap-2"><iconify-icon icon="solar:card-send-linear" class="text-lg"></iconify-icon>Registrar pago</button>`;
+      let voucher = '';
+      let paidTouched = false;
+
+      const applyDeduction = (type) => {
+        $('d-type').value = type;
+        $('d-rate').value = C.deductionTypes.find((d) => d.value === type).rate;
+        calc();
+      };
+      $('d-suggest').innerHTML = suggestion
+        ? `<div class="rounded-xl border border-brand-200 bg-brand-50/60 p-3 text-[12px]"><p class="text-brand-900"><b class="font-medium">Sugerido: ${suggestion.type}.</b> ${suggestion.why}</p>
+           <div class="mt-1.5 flex items-center justify-between"><span class="text-ink-500">Por confirmar con Finanzas de Condial</span><button id="d-apply" class="font-medium text-brand-700 hover:text-brand-800">Aplicar</button></div></div>`
+        : '';
+      if (suggestion) $('d-apply').onclick = () => applyDeduction(suggestion.type);
+
+      const read = () => {
+        const rate = Number($('d-rate').value) || 0;
+        const deduction = C.round2((total * rate) / 100);
+        return {
+          type: $('d-type').value,
+          rate,
+          deduction,
+          net: C.round2(total - deduction),
+          proof: $('d-proof').value.trim(),
+          date: $('p-date').value,
+          method: $('p-method').value,
+          operation: $('p-op').value.trim(),
+          commission: C.round2($('p-commission').value),
+          paid: C.round2($('p-paid').value),
+          notes: $('p-notes').value.trim(),
+        };
+      };
+      function calc() {
+        const v = read();
+        $('d-amount').textContent = v.deduction ? `− ${C.money(v.deduction)}` : C.money(0);
+        $('net').textContent = C.money(v.net);
+        if (!paidTouched) $('p-paid').value = v.net.toFixed(2);
+        $('d-proof-wrap').classList.toggle('hidden', v.type !== 'Detracción');
+        return validate();
+      }
+      function validate() {
+        const v = read();
+        const errors = [];
+        const warns = [];
+        if (v.type === 'Ninguna' && v.rate > 0) errors.push('Elige el tipo de deducción o deja el porcentaje en 0');
+        if (v.type !== 'Ninguna' && v.rate <= 0) errors.push('Indica el porcentaje de la deducción');
+        if (!v.date) errors.push('Fecha de pago');
+        else if (v.date > today) errors.push('La fecha de pago no puede ser futura');
+        if (['Transferencia', 'Depósito en cuenta'].includes(v.method) && !account) errors.push('El proveedor no tiene cuenta para transferir');
+        if (['Transferencia', 'Depósito en cuenta'].includes(v.method) && !v.operation) errors.push('N.º de operación del banco');
+        if (Math.abs(v.paid - v.net) >= 0.01) errors.push(`El importe pagado (${C.money(v.paid)}) debe ser igual al neto (${C.money(v.net)}): solo se registra el pago total`);
+        if (!voucher) errors.push('Adjunta el voucher o constancia');
+        if (suggestion && v.type === 'Ninguna') warns.push(`Se sugería ${suggestion.type}`);
+        if (v.type === 'Detracción' && !v.proof) warns.push('Falta la constancia de depósito de la detracción');
+        $('pay-checks').innerHTML = errors.length ? listBox(errors.some((m) => m.includes('pago total')) ? 'error' : 'warn', 'Para registrar falta:', errors) : warns.length ? listBox('warn', 'Puedes registrarlo. Revisa:', warns) : listBox('ok', 'Listo para registrar', []);
+        setBlocked($('pay'), errors.length > 0);
+        return { v, errors };
+      }
+      ['d-rate', 'd-proof', 'p-date', 'p-op', 'p-commission', 'p-notes'].forEach((id) => $(id).addEventListener('input', calc));
+      $('d-type').addEventListener('change', () => applyDeduction($('d-type').value));
+      $('p-method').addEventListener('change', calc);
+      $('p-paid').addEventListener('input', () => {
+        paidTouched = true;
+        validate();
+      });
+      $('p-file').addEventListener('change', (e) => {
+        voucher = e.target.files[0]?.name || '';
+        $('p-file-name').textContent = voucher || 'Adjuntar voucher o constancia (obligatorio)';
+        validate();
+      });
+      calc();
+
+      $('pay').onclick = () => {
+        const { v, errors } = validate();
+        if (errors.length) return C.toast(errors.some((m) => m.includes('pago total')) ? 'error' : 'warning', errors[0], 'No se puede registrar');
+        // Guard against a second registration (another user or tab may have paid it already).
+        let stored = null;
+        try {
+          stored = JSON.parse(localStorage.getItem('condial.demo.v1') || 'null');
+        } catch (e) {
+          stored = null;
+        }
+        if (C.paymentOf(order.code) || stored?.payments?.some((p) => p.orderCode === order.code)) {
+          return C.toast('error', 'Esta orden ya tiene un pago registrado. Recarga para verlo.', 'Pago duplicado');
+        }
+        const btn = $('pay');
+        setBlocked(btn, true);
+        btn.innerHTML = '<iconify-icon icon="svg-spinners:180-ring" class="text-lg"></iconify-icon> Registrando…';
+        C.latency(700).then(() => {
+          const payment = {
+            code: C.nextPaymentCode(),
+            orderCode: order.code,
+            date: v.date,
+            total,
+            deduction: { type: v.type, rate: v.rate, amount: v.deduction, proof: v.proof },
+            net: v.net,
+            paid: v.paid,
+            method: v.method,
+            operation: v.operation,
+            commission: v.commission,
+            voucher,
+            notes: v.notes,
+            user: FIN_USER,
+            at: new Date().toISOString(),
+          };
+          C.payments.push(payment);
+          move('Pagada', 'Pago registrado', `${payment.code}${v.operation ? ` · Op. ${v.operation}` : ''}`);
+          C.toast('success', `${order.code} quedó pagada (${C.money(v.paid)}).`, `Pago ${payment.code} registrado`);
+          render();
+        });
+      };
+    }
+
+    function panelPaid(panel) {
+      const p = C.paymentOf(order.code);
+      if (!p) {
+        panel.innerHTML = '<h2 class="text-base font-semibold tracking-tight">Pagada</h2><p class="mt-2 text-sm text-ink-500">Sin detalle del pago en la demo.</p>';
+        return;
+      }
+      const row = (k, v) => `<div class="flex justify-between gap-3 py-1.5"><dt class="text-ink-500">${k}</dt><dd class="font-medium text-right tabular-nums">${v}</dd></div>`;
+      panel.innerHTML = `
+        <div class="flex items-center gap-2"><iconify-icon icon="solar:check-circle-bold" class="text-2xl text-emerald-500"></iconify-icon><h2 class="text-base font-semibold tracking-tight">Pago registrado</h2></div>
+        <p class="mt-1 font-mono text-[13px] text-ink-500">${p.code}</p>
+        <dl class="mt-4 text-[13px] divide-y divide-ink-100">
+          ${row('Total de la orden', C.money(p.total))}
+          ${p.deduction.amount ? row(`${p.deduction.type} (${p.deduction.rate}%)`, `− ${C.money(p.deduction.amount)}`) : ''}
+          ${row('Pagado al proveedor', C.money(p.paid))}
+          ${row('Fecha', C.date(p.date))}
+          ${row('Medio', `${p.method}${p.operation ? ` · ${C.escape(p.operation)}` : ''}`)}
+          ${p.commission ? row('Comisión bancaria', C.money(p.commission)) : ''}
+          ${row('Registró', `${C.escape(p.user)} · ${C.dateTime(p.at)}`)}
+        </dl>
+        ${p.notes ? `<p class="mt-3 text-[12px] text-ink-600 rounded-xl bg-ink-50 p-3">${C.escape(p.notes)}</p>` : ''}
+        <p class="mt-4 text-[11px] text-ink-500 flex items-start gap-1.5"><iconify-icon icon="solar:lock-keyhole-linear" class="mt-0.5"></iconify-icon>El pago queda auditado. Cómo anular o corregir un pago es un punto pendiente con Finanzas.</p>`;
+    }
+
+    function render() {
+      renderStatic();
+      renderPanel();
+    }
+
+    C.latency().then(() => {
+      $('skeleton').remove();
+      $('content').classList.remove('hidden');
+      $('content').classList.add('grid', 'fade-in');
+      render();
+    });
+  </script>
+</body>
+</html>

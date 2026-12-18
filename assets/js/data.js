@@ -363,6 +363,18 @@ CONDIAL.requests = [
   { code: 'REQ-0305', projectId: 90, date: '2026-12-09', type: 'Bienes', summary: 'Ladrillo King Kong 18 huecos', requester: 'A. Galindo', stage: 'Pagado',
     reason: 'Tabiquería pisos 3 y 4.', needBy: '2026-12-11', receiver: 'Almacén de obra',
     lines: [{ id: 1, product: 'Ladrillo King Kong 18 huecos', qty: 12000, unit: 'und', code: 'A.01.03.01', supplierId: 101, estPrice: 1.3 }] },
+  { code: 'REQ-0303', projectId: 2, date: '2026-12-07', type: 'Servicios', summary: 'Baños químicos portátiles por un mes', requester: 'J. Aiquipa', stage: 'Finanzas',
+    reason: 'Servicios higiénicos para el personal del frente 2.', needBy: '2026-12-09', receiver: 'J. Aiquipa',
+    lines: [{ id: 1, product: 'Alquiler de baño químico portátil', qty: 4, unit: 'mes', code: 'A.02.03', supplierId: 108, estPrice: 450 }] },
+  { code: 'REQ-0302', projectId: 5, date: '2026-12-05', type: 'Bienes', summary: 'Cable y tableros para instalación provisional', requester: 'A. Galindo', stage: 'Finanzas',
+    reason: 'Energía provisional para la planta de concreto.', needBy: '2026-12-09', receiver: 'Almacén Cascapampa',
+    lines: [
+      { id: 1, product: 'Cable NYY 3x10 mm²', qty: 300, unit: 'm', code: 'A.01.02.03', supplierId: 105, estPrice: 18.4 },
+      { id: 2, product: 'Tablero eléctrico de obra 12 polos', qty: 2, unit: 'und', code: 'A.01.02.03', supplierId: 105, estPrice: 1250 },
+    ] },
+  { code: 'REQ-0301', projectId: 3, date: '2026-12-04', type: 'Servicios', summary: 'Póliza SCTR del personal de obra', requester: 'J. Velásquez', stage: 'Finanzas',
+    reason: 'Renovación mensual del SCTR (salud y pensión).', needBy: '2026-12-06', receiver: 'Administración de obra',
+    lines: [{ id: 1, product: 'Póliza SCTR salud y pensión – diciembre', qty: 1, unit: 'glb', code: 'A.02.03', supplierId: 107, estPrice: 3420 }] },
 ];
 
 // Historical imputations (requerimientos_detalles: producto_servicio + id_codigo_pi),
@@ -414,7 +426,7 @@ CONDIAL.suppliers = [
   { id: 107, docType: 'RUC', docNumber: '20600000498', name: 'Aseguradora Andina S.A.', address: 'Av. Javier Prado Este 492, San Isidro, Lima', phone: '01 411 1111', email: 'empresas@aseguradoraandina.pe', agent: 'Sí', active: true,
     accounts: [{ bank: 'Banco de Crédito del Perú', currency: 'Soles', number: '193-1000200-0-45', cci: '00219300100020004518' }] },
   { id: 108, docType: 'RUC', docNumber: '20600000561', name: 'Servicios Sanitarios Portátiles S.A.C.', address: 'Mz. B Lt. 7, Parque Industrial, Trujillo', phone: '949 330 118', email: 'alquiler@sanitariosportatiles.pe', agent: 'No', active: true,
-    accounts: [] },
+    accounts: [{ bank: 'Interbank', currency: 'Soles', number: '200-3004455661', cci: '00320000300445566139' }] },
   { id: 109, docType: 'RUC', docNumber: '20600000633', name: 'Maderera El Puerto E.I.R.L.', address: 'Av. Grau 77, Puerto Malabrigo', phone: '044 482 905', email: 'madereraelpuerto@hotmail.com', agent: 'No', active: true,
     accounts: [{ bank: 'Caja Trujillo', currency: 'Soles', number: '0011-2233445', cci: '' }] },
   { id: 110, docType: 'DNI', docNumber: '40000001', name: 'Juan Pérez Rojas', address: 'Calle Libertad 15, Rázuri', phone: '951 220 431', email: '', agent: 'No', active: true,
@@ -506,7 +518,18 @@ CONDIAL.orderTypes = [
 CONDIAL.receiptTypes = ['Factura', 'Boleta', 'Recibo por honorarios', 'Ticket', 'Nota de venta'];
 CONDIAL.paymentMethods = ['Transferencia', 'Efectivo', 'Cheque', 'Crédito 15 días', 'Crédito 30 días'];
 // Proposed order states (doc 04, section 8).
-CONDIAL.orderStatuses = ['En preparación', 'Pendiente de Logística', 'Pendiente de Jefe/Gerente', 'Pendiente del socio', 'Rechazada', 'Aprobada por socio', 'En revisión de Finanzas', 'Pendiente de pago', 'Pagada'];
+CONDIAL.orderStatuses = ['En preparación', 'Pendiente de Logística', 'Pendiente de Jefe/Gerente', 'Pendiente del socio', 'Rechazada', 'Aprobada por socio', 'En revisión de Finanzas', 'Observada por Finanzas', 'Pendiente de pago', 'Pagada'];
+// Statuses that belong to Finanzas (doc 05, section 7). Only fully approved orders get here.
+CONDIAL.financeStatuses = ['Aprobada por socio', 'En revisión de Finanzas', 'Observada por Finanzas', 'Pendiente de pago', 'Pagada'];
+// How money leaves the company (separate from the credit term agreed in the order).
+CONDIAL.payoutMethods = ['Transferencia', 'Depósito en cuenta', 'Cheque', 'Efectivo'];
+// Deductions seen in legacy pagos_finanzas.tipo_impuesto / porcentaje_impuesto. Rates to confirm with Finanzas.
+CONDIAL.deductionTypes = [
+  { value: 'Ninguna', rate: 0 },
+  { value: 'Detracción', rate: 12, note: 'Se deposita en la cuenta de detracciones del proveedor (Banco de la Nación).' },
+  { value: 'Retención IGV', rate: 3, note: 'Aplica si Condial es agente de retención.' },
+  { value: 'Retención de renta (4.ª categoría)', rate: 8, note: 'Recibos por honorarios.' },
+];
 
 const orderEvent = (stage, action, user, at, comment = '') => ({ stage, action, user, at, comment });
 CONDIAL.orders = [
@@ -599,15 +622,99 @@ CONDIAL.orders = [
       orderEvent('Logística', 'Autorizada', 'Alex Manco', '2026-12-12T08:40:00'),
       orderEvent('Jefe/Gerente de Obra', 'Validada', 'Annie Galindo', '2026-12-12T10:00:00'),
       orderEvent('Socio', 'Aprobada', 'Fanny Aldazabal', '2026-12-12T13:30:00'),
-      orderEvent('Finanzas', 'Pago registrado', 'Carlo Chávez', '2026-12-15T11:00:00', 'Op. 00482231'),
+      orderEvent('Finanzas', 'Revisión iniciada', 'Carlo Chávez', '2026-12-14T09:00:00'),
+      orderEvent('Finanzas', 'Conforme para pago', 'Carlo Chávez', '2026-12-14T09:20:00', 'Recibo E001-118 conforme.'),
+      orderEvent('Finanzas', 'Pago registrado', 'Carlo Chávez', '2026-12-15T11:00:00', 'CPF-0002-26 · Op. 00482231'),
     ],
+    invoice: { type: 'Recibo por honorarios', number: 'E001-118', date: '2026-12-14', amount: 9800, file: 'rh-e001-118.pdf' },
+  },
+  {
+    code: 'OC-0330-26', type: 'Compra de materiales e insumos', reqCode: 'REQ-0305', projectId: 90, date: '2026-12-09',
+    supplierId: 101, accountIndex: 0, deliveryPlace: 'Obra Residencial Los Incas', attention: 'Annie Galindo', payment: 'Transferencia', receipt: 'Factura', deliveryDate: '2026-12-11', reference: 'Cotización FM-0907', includesIgv: true,
+    lines: [{ lineId: 1, product: 'Ladrillo King Kong 18 huecos', qty: 12000, unit: 'und', code: 'A.01.03.01', price: 1.28 }],
+    quotes: [{ supplierId: 101, date: '2026-12-09', validity: '2026-12-16', conditions: 'Puesto en obra', file: 'fm-0907.pdf', prices: { 1: 1.28 } }],
+    selectedQuote: 0, justification: '',
+    status: 'Pagada',
+    history: [
+      orderEvent('Logística', 'Orden generada', 'Alex Manco', '2026-12-09T09:00:00'),
+      orderEvent('Logística', 'Autorizada', 'Rosario Reynoso', '2026-12-09T09:30:00'),
+      orderEvent('Jefe/Gerente de Obra', 'Validada', 'Annie Galindo', '2026-12-09T11:10:00'),
+      orderEvent('Socio', 'Aprobada', 'Fanny Aldazabal', '2026-12-09T16:00:00'),
+      orderEvent('Finanzas', 'Revisión iniciada', 'Carlo Chávez', '2026-12-10T08:30:00'),
+      orderEvent('Finanzas', 'Conforme para pago', 'Carlo Chávez', '2026-12-10T08:45:00'),
+      orderEvent('Finanzas', 'Pago registrado', 'Carlo Chávez', '2026-12-10T12:15:00', 'CPF-0001-26 · Op. 00471988'),
+    ],
+    invoice: { type: 'Factura', number: 'F001-00045102', date: '2026-12-10', amount: 15360, file: 'f001-45102.pdf' },
+  },
+  {
+    code: 'OS-0115-26', type: 'Servicio', reqCode: 'REQ-0303', projectId: 2, date: '2026-12-07',
+    supplierId: 108, accountIndex: 0, deliveryPlace: 'Frente 2 – Obra Rázuri', attention: 'Juan Aiquipa', payment: 'Crédito 15 días', receipt: 'Factura', deliveryDate: '2026-12-09', reference: 'Cotización SSP-310', includesIgv: true,
+    lines: [{ lineId: 1, product: 'Alquiler de baño químico portátil', qty: 4, unit: 'mes', code: 'A.02.03', price: 450 }],
+    quotes: [{ supplierId: 108, date: '2026-12-07', validity: '2026-12-14', conditions: 'Incluye limpieza 2 veces por semana', file: 'ssp-310.pdf', prices: { 1: 450 } }],
+    selectedQuote: 0, justification: '',
+    status: 'Aprobada por socio',
+    history: [
+      orderEvent('Logística', 'Orden generada', 'Rosario Reynoso', '2026-12-07T10:00:00'),
+      orderEvent('Logística', 'Autorizada', 'Alex Manco', '2026-12-07T10:40:00'),
+      orderEvent('Jefe/Gerente de Obra', 'Validada', 'Juan Velásquez', '2026-12-07T15:00:00'),
+      orderEvent('Socio', 'Aprobada', 'Fanny Aldazabal', '2026-12-08T09:30:00'),
+    ],
+  },
+  {
+    code: 'OC-0333-26', type: 'Compra de materiales e insumos', reqCode: 'REQ-0302', projectId: 5, date: '2026-12-05',
+    supplierId: 105, accountIndex: 0, deliveryPlace: 'Almacén Cascapampa', attention: 'Annie Galindo', payment: 'Transferencia', receipt: 'Factura', deliveryDate: '2026-12-09', reference: 'Cotización CEA-1450', includesIgv: true,
+    lines: [
+      { lineId: 1, product: 'Cable NYY 3x10 mm²', qty: 300, unit: 'm', code: 'A.01.02.03', price: 18.2 },
+      { lineId: 2, product: 'Tablero eléctrico de obra 12 polos', qty: 2, unit: 'und', code: 'A.01.02.03', price: 1240 },
+    ],
+    quotes: [{ supplierId: 105, date: '2026-12-05', validity: '2026-12-12', conditions: 'Entrega en obra', file: 'cea-1450.pdf', prices: { 1: 18.2, 2: 1240 } }],
+    selectedQuote: 0, justification: '',
+    status: 'Pendiente de pago',
+    history: [
+      orderEvent('Logística', 'Orden generada', 'Alex Manco', '2026-12-05T09:00:00'),
+      orderEvent('Logística', 'Autorizada', 'Rosario Reynoso', '2026-12-05T09:50:00'),
+      orderEvent('Jefe/Gerente de Obra', 'Validada', 'Annie Galindo', '2026-12-05T14:30:00'),
+      orderEvent('Socio', 'Aprobada', 'Fanny Aldazabal', '2026-12-06T08:00:00'),
+      orderEvent('Finanzas', 'Revisión iniciada', 'Carlo Chávez', '2026-12-10T09:00:00'),
+      orderEvent('Finanzas', 'Conforme para pago', 'Carlo Chávez', '2026-12-10T09:25:00', 'Factura conforme con la orden.'),
+    ],
+    invoice: { type: 'Factura', number: 'F002-00008841', date: '2026-12-09', amount: 7940, file: 'f002-8841.pdf' },
+  },
+  {
+    code: 'OS-0110-26', type: 'Servicio', reqCode: 'REQ-0301', projectId: 3, date: '2026-12-04',
+    supplierId: 107, accountIndex: 0, deliveryPlace: 'Administración de obra Huánuco', attention: 'Juan Velásquez', payment: 'Transferencia', receipt: 'Factura', deliveryDate: '2026-12-06', reference: 'Póliza 2026-SCTR-1188', includesIgv: true,
+    lines: [{ lineId: 1, product: 'Póliza SCTR salud y pensión – diciembre', qty: 1, unit: 'glb', code: 'A.02.03', price: 3420 }],
+    quotes: [{ supplierId: 107, date: '2026-12-04', validity: '2026-12-31', conditions: 'Cobertura del 1 al 31 de diciembre', file: 'poliza-1188.pdf', prices: { 1: 3420 } }],
+    selectedQuote: 0, justification: '',
+    status: 'Observada por Finanzas',
+    history: [
+      orderEvent('Logística', 'Orden generada', 'Rosario Reynoso', '2026-12-04T08:20:00'),
+      orderEvent('Logística', 'Autorizada', 'Alex Manco', '2026-12-04T08:45:00'),
+      orderEvent('Jefe/Gerente de Obra', 'Validada', 'Juan Velásquez', '2026-12-04T10:10:00'),
+      orderEvent('Socio', 'Aprobada', 'Fanny Aldazabal', '2026-12-04T17:30:00'),
+      orderEvent('Finanzas', 'Revisión iniciada', 'Carlo Chávez', '2026-12-09T10:00:00'),
+      orderEvent('Finanzas', 'Observada', 'Carlo Chávez', '2026-12-09T10:30:00', 'La factura está emitida a nombre del consorcio y no de Condial. Pedir al proveedor que la anule y emita una nueva.'),
+    ],
+    invoice: { type: 'Factura', number: 'F001-00120344', date: '2026-12-08', amount: 3420, file: 'f001-120344.pdf' },
+  },
+];
+
+// Payments registered by Finanzas (legacy pagos_finanzas). One payment per order, total amount.
+CONDIAL.payments = [
+  {
+    code: 'CPF-0001-26', orderCode: 'OC-0330-26', date: '2026-12-10', total: 15360, deduction: { type: 'Ninguna', rate: 0, amount: 0, proof: '' }, net: 15360, paid: 15360,
+    method: 'Transferencia', operation: '00471988', commission: 0, voucher: 'voucher-00471988.pdf', notes: '', user: 'Carlo Chávez', at: '2026-12-10T12:15:00',
+  },
+  {
+    code: 'CPF-0002-26', orderCode: 'OS-0109-26', date: '2026-12-15', total: 9800, deduction: { type: 'Retención de renta (4.ª categoría)', rate: 8, amount: 784, proof: '' }, net: 9016, paid: 9016,
+    method: 'Transferencia', operation: '00482231', commission: 1, voucher: 'voucher-00482231.pdf', notes: 'Retención de 4.ª categoría declarada en el PDT del mes.', user: 'Carlo Chávez', at: '2026-12-15T11:00:00',
   },
 ];
 
 // Demo persistence: Administración writes here so other pages see the changes.
 (function () {
   const KEY = 'condial.demo.v1';
-  const KEYS = ['suppliers', 'products', 'pendingProducts', 'requests', 'orders'];
+  const KEYS = ['suppliers', 'products', 'pendingProducts', 'requests', 'orders', 'payments'];
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (saved) KEYS.forEach((k) => saved[k] && (CONDIAL[k] = saved[k]));
