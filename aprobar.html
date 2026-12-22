@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
   <meta name="robots" content="noindex" />
-  <title>Aprobación de orden · Condial</title>
+  <title>Aprobación de órdenes · Condial</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -31,126 +31,147 @@
     const C = window.CONDIAL;
     const $ = (id) => document.getElementById(id);
     const token = C.param('t');
-    const DECISIONS = {
-      approve: { to: 'Aprobada por socio', action: 'Aprobada', confirm: 'Sí, aprobar', label: 'Comentario (opcional)' },
-      reject: { to: 'Rechazada', action: 'Rechazada', confirm: 'Sí, rechazar', label: 'Motivo del rechazo (opcional)' },
-    };
+    const marks = new Map(); // order code -> { decision, comment }
+    let confirming = false;
 
     const message = (icon, color, title, text) =>
       `<section class="card p-10 text-center"><iconify-icon icon="${icon}" class="text-5xl ${color}"></iconify-icon>
         <h1 class="mt-3 text-lg font-semibold tracking-tight">${C.escape(title)}</h1><p class="mt-1 text-sm text-ink-500">${C.escape(text)}</p></section>`;
+    const count = (n) => `${n} ${n === 1 ? 'orden' : 'órdenes'}`;
+    const sum = (orders) => C.money(orders.reduce((t, o) => t + C.orderTotals(o).total, 0));
+    const isPending = (o) => o.status === 'Pendiente del socio';
 
-    function renderDecided(order) {
-      const ev = [...order.history].reverse().find((e) => e.stage === 'Socio');
-      const ok = ev.action === 'Aprobada';
-      $('content').innerHTML = message(
-        ok ? 'solar:check-circle-bold' : 'solar:close-circle-bold',
-        ok ? 'text-emerald-500' : 'text-rose-500',
-        `Orden ${order.code} ${ok ? 'aprobada' : 'rechazada'}`,
-        `Tu decisión quedó registrada el ${C.dateTime(ev.at)}. Este link ya no se puede volver a usar.`
-      );
+    function detail(o) {
+      const row = (k, v) => `<div class="flex justify-between gap-4 py-2"><dt class="text-ink-500 shrink-0">${k}</dt><dd class="font-medium text-right">${C.escape(v)}</dd></div>`;
+      return `<details class="group mt-3 rounded-xl bg-ink-50 text-[13px]">
+        <summary class="flex items-center gap-2 px-3 py-2.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden font-medium">
+          <iconify-icon icon="solar:alt-arrow-right-linear" class="text-ink-500 transition-transform group-open:rotate-90"></iconify-icon>
+          Ver detalle (${o.lines.length} ${o.lines.length === 1 ? 'ítem' : 'ítems'})
+        </summary>
+        <div class="border-t border-ink-100 px-3 py-3 space-y-4">
+          <ul class="divide-y divide-ink-100">${o.lines.map((l) => `<li class="flex justify-between gap-4 py-2"><span>${C.escape(l.product)}<span class="block text-[12px] text-ink-500">${l.qty} ${C.escape(l.unit)} × ${C.money(l.price)}</span></span><span class="tabular-nums font-medium">${C.money(l.qty * l.price)}</span></li>`).join('')}</ul>
+          <dl class="divide-y divide-ink-100">${row('Forma de pago', o.payment)}${row('Entrega', C.date(o.deliveryDate))}</dl>
+          <div><p class="font-medium">Cotizaciones</p>
+            <ul class="mt-1.5 space-y-1.5">${
+              o.quotes
+                .map((q, i) => `<li class="flex justify-between gap-4"><span>${C.escape(C.supplier(q.supplierId)?.name || '—')}${i === o.selectedQuote ? ' <b class="font-medium text-brand-700">(elegida)</b>' : ''}</span><span class="tabular-nums">${C.money(o.lines.reduce((t, l) => t + l.qty * (Number(q.prices[l.lineId]) || 0), 0))}</span></li>`)
+                .join('') || '<li class="text-ink-500">Sin cotizaciones registradas.</li>'
+            }</ul>
+            ${o.justification ? `<p class="mt-1.5 text-ink-600">Por qué se eligió: ${C.escape(o.justification)}</p>` : ''}
+          </div>
+          <div><p class="font-medium">Ya la revisaron</p>
+            <ul class="mt-1.5 space-y-1 text-ink-600">${C.approvalChecks(o).filter((c) => c.ev && c.ev.stage !== 'Socio').map((c) => `<li>${c.label}: ${C.escape(c.ev.user)} · ${C.dateTime(c.ev.at)}${c.ev.comment ? `<span class="block text-ink-500">${C.escape(c.ev.comment)}</span>` : ''}</li>`).join('')}</ul>
+          </div>
+        </div>
+      </details>`;
+    }
+
+    function orderCard(o) {
+      const project = C.findProject(o.projectId);
+      const req = C.requestByCode(o.reqCode);
+      const mark = marks.get(o.code)?.decision;
+      const ev = [...o.history].reverse().find((e) => e.stage === 'Socio');
+      const option = (id, text, on) =>
+        `<button data-mark="${id}" aria-pressed="${mark === id}" class="h-11 rounded-xl border font-medium text-sm ${mark === id ? on : 'bg-white border-ink-200 hover:border-ink-300'}">${text}</button>`;
+      return `<section class="card p-5" data-order="${o.code}">
+        <div class="flex justify-between gap-4">
+          <div class="min-w-0"><h2 class="font-mono text-[15px] font-semibold">${o.code}</h2>
+            <p class="mt-0.5 text-[13px]">${C.escape(C.supplier(o.supplierId)?.name || '—')}</p>
+            <p class="text-[12px] text-ink-500">${C.escape(project.alias)}</p></div>
+          <p class="text-lg font-semibold tabular-nums whitespace-nowrap">${C.money(C.orderTotals(o).total)}</p>
+        </div>
+        ${req ? `<p class="mt-2 text-[13px] text-ink-600">${C.escape(req.reason || req.summary)}</p>` : ''}
+        ${detail(o)}
+        ${
+          isPending(o)
+            ? `<div class="mt-3 grid grid-cols-2 gap-2">${option('reject', 'Rechazar', 'bg-rose-600 border-rose-600 text-white')}${option('approve', 'Aprobar', 'bg-emerald-600 border-emerald-600 text-white')}</div>
+               ${mark === 'reject' ? `<label class="label mt-3" for="c-${o.code}">Motivo del rechazo (opcional)</label><textarea id="c-${o.code}" data-comment rows="2" class="field resize-none">${C.escape(marks.get(o.code).comment)}</textarea>` : ''}`
+            : `<p class="mt-3 text-[13px] font-medium flex items-center gap-1.5 ${o.status === 'Rechazada' ? 'text-rose-700' : 'text-emerald-700'}"><iconify-icon icon="${o.status === 'Rechazada' ? 'solar:close-circle-bold' : 'solar:check-circle-bold'}"></iconify-icon>${ev.action} el ${C.dateTime(ev.at)}</p>`
+        }
+      </section>`;
+    }
+
+    function footer(pending) {
+      const by = (d) => pending.filter((o) => marks.get(o.code)?.decision === d);
+      const approve = by('approve');
+      const reject = by('reject');
+      const none = pending.length - approve.length - reject.length;
+      const summary = [approve.length && `Apruebas ${count(approve.length)} por ${sum(approve)}`, reject.length && `Rechazas ${count(reject.length)}`, none && `${count(none)} sin decidir`].filter(Boolean).join(' · ');
+      return `<div class="card !rounded-2xl p-4 shadow-lift">
+        <p class="text-[13px] text-center" aria-live="polite">${summary}</p>
+        ${
+          confirming
+            ? `<p class="mt-1 text-[12px] text-ink-500 text-center">Las decisiones son definitivas.${none ? ' Lo que falte puedes decidirlo luego con este mismo link.' : ''}</p>
+               <div class="mt-3 grid grid-cols-2 gap-2"><button data-back class="h-12 rounded-xl bg-white border border-ink-200 hover:border-ink-300 font-medium">Volver</button><button data-send class="h-12 rounded-xl bg-ink-900 hover:bg-ink-800 text-white font-medium">Sí, confirmar</button></div>`
+            : `<button data-review ${approve.length + reject.length ? '' : 'disabled'} class="mt-3 w-full h-12 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-medium disabled:opacity-40 disabled:pointer-events-none">Enviar decisiones</button>`
+        }
+      </div>`;
     }
 
     function render() {
-      const order = C.orderByPartnerToken(token);
-      const state = C.partnerLinkState(order);
-      if (state === 'used') return renderDecided(order);
+      const batch = C.batchByToken(token);
+      const state = C.batchState(batch);
+      if (state === 'invalid') return ($('content').innerHTML = message('solar:link-broken-bold', 'text-ink-400', 'Este link no es válido', 'Puede que haya sido reemplazado por uno más reciente. Pide a Condial el link vigente.'));
       if (state === 'expired') return ($('content').innerHTML = message('solar:clock-circle-bold', 'text-amber-500', 'Este link venció', 'Pide a Condial que te envíe uno nuevo.'));
-      if (state !== 'active') return ($('content').innerHTML = message('solar:link-broken-bold', 'text-ink-400', 'Este link no es válido', 'Puede que haya sido reemplazado por uno más reciente. Pide a Condial el link vigente.'));
-
-      const project = C.findProject(order.projectId);
-      const req = C.requestByCode(order.reqCode);
-      const totals = C.orderTotals(order);
-      const row = (k, v) => `<div class="flex justify-between gap-4 py-2"><dt class="text-ink-500 shrink-0">${k}</dt><dd class="font-medium text-right">${C.escape(v)}</dd></div>`;
+      const orders = C.batchOrders(batch);
+      const pending = orders.filter(isPending);
+      const opened = new Set([...document.querySelectorAll('[data-order] details[open]')].map((d) => d.closest('[data-order]').dataset.order));
       $('content').innerHTML = `
-        <div>
-          <p class="text-sm text-ink-500">Hola, ${C.escape(C.partner.name)}. Esta orden espera tu decisión.</p>
-          <h1 class="mt-1 text-[26px] font-semibold tracking-tight font-mono">${C.escape(order.code)}</h1>
-        </div>
-        <section class="card p-6">
-          <p class="text-[13px] text-ink-500">Total con impuestos</p>
-          <p class="text-3xl font-semibold tracking-tight tabular-nums">${C.money(totals.total)}</p>
-          <dl class="mt-3 divide-y divide-ink-100 text-sm">
-            ${row('Obra', project.alias)}
-            ${row('Proveedor', C.supplier(order.supplierId)?.name || '—')}
-            ${row('Tipo', order.type)}
-            ${row('Forma de pago', order.payment)}
-            ${row('Entrega', C.date(order.deliveryDate))}
-            ${req ? row('Para qué', req.reason || req.summary) : ''}
-          </dl>
-        </section>
-        <section class="card p-6">
-          <h2 class="text-base font-semibold tracking-tight">Detalle</h2>
-          <ul class="mt-2 divide-y divide-ink-100 text-sm">
-            ${order.lines.map((l) => `<li class="flex justify-between gap-4 py-2.5"><span>${C.escape(l.product)}<span class="block text-[12px] text-ink-500">${l.qty} ${C.escape(l.unit)} × ${C.money(l.price)}</span></span><span class="tabular-nums font-medium">${C.money(l.qty * l.price)}</span></li>`).join('')}
-          </ul>
-        </section>
-        <section class="card p-6">
-          <h2 class="text-base font-semibold tracking-tight">Cotizaciones</h2>
-          <ul class="mt-2 space-y-2 text-[13px]">
-            ${
-              order.quotes
-                .map((q, i) => {
-                  const sum = order.lines.reduce((s, l) => s + l.qty * (Number(q.prices[l.lineId]) || 0), 0);
-                  return `<li class="flex justify-between gap-4 rounded-xl border px-3 py-2.5 ${i === order.selectedQuote ? 'border-brand-200 bg-brand-50/60' : 'border-ink-100'}"><span>${C.escape(C.supplier(q.supplierId)?.name || '—')}${i === order.selectedQuote ? ' <b class="font-medium text-brand-700">(elegida)</b>' : ''}</span><span class="tabular-nums font-medium">${C.money(sum)}</span></li>`;
-                })
-                .join('') || '<li class="text-ink-500">Sin cotizaciones registradas.</li>'
-            }
-          </ul>
-          ${order.justification ? `<p class="mt-3 text-[12px] text-ink-600 rounded-xl bg-ink-50 p-3"><b class="font-medium">Por qué se eligió:</b> ${C.escape(order.justification)}</p>` : ''}
-        </section>
-        <section class="card p-6">
-          <h2 class="text-base font-semibold tracking-tight">Ya la revisaron</h2>
-          <ul class="mt-2 space-y-1.5 text-[13px]">
-            ${C.approvalChecks(order).filter((c) => c.ev).map((c) => `<li class="flex items-start gap-2"><iconify-icon icon="solar:check-circle-bold" class="mt-0.5 text-emerald-500"></iconify-icon><span>${c.label}: ${C.escape(c.ev.user)} · ${C.dateTime(c.ev.at)}${c.ev.comment ? `<span class="block text-ink-500">${C.escape(c.ev.comment)}</span>` : ''}</span></li>`).join('')}
-          </ul>
-        </section>
-        <section class="card p-6" id="decision">
-          <div id="buttons" class="grid grid-cols-2 gap-3">
-            <button data-decision="reject" class="h-12 rounded-xl bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 font-medium">Rechazar</button>
-            <button data-decision="approve" class="h-12 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-medium">Aprobar</button>
-          </div>
-          <div id="confirm" class="hidden"></div>
-          <p class="mt-3 text-[12px] text-ink-500 text-center">La decisión es definitiva. El link vence el ${C.dateTime(order.partnerLink.expiresAt)}</p>
-        </section>`;
+        ${
+          state === 'done'
+            ? message('solar:check-circle-bold', 'text-emerald-500', 'Listo, decidiste sobre todas las órdenes', 'Quedó registrado. No tienes que hacer nada más.')
+            : `<div>
+                <p class="text-sm text-ink-500">Hola, ${C.escape(C.partner.name)}.</p>
+                <h1 class="mt-1 text-2xl font-semibold tracking-tight">${count(pending.length)} ${pending.length === 1 ? 'espera' : 'esperan'} tu decisión</h1>
+                <p class="mt-1 text-sm text-ink-500">Suman ${sum(pending)}. El link vence el ${C.dateTime(batch.expiresAt)}</p>
+                ${pending.length > 1 ? '<button data-all class="mt-3 h-10 px-4 rounded-xl bg-white border border-ink-200 hover:border-ink-300 text-sm font-medium">Marcar todas para aprobar</button>' : ''}
+              </div>`
+        }
+        ${orders.map(orderCard).join('')}
+        ${pending.length ? `<div class="sticky bottom-3">${footer(pending)}</div>` : ''}`;
+      opened.forEach((code) => $('content').querySelector(`[data-order="${code}"] details`)?.setAttribute('open', ''));
     }
 
-    function decide(id, comment) {
-      // Re-read first: the order may have been decided, or the link replaced, in another tab.
+    function send() {
+      // Re-read first: an order may have been decided, or the link replaced, in another tab.
       C.restore();
-      const order = C.orderByPartnerToken(token);
-      if (C.partnerLinkState(order) !== 'active') return render();
-      const d = DECISIONS[id];
-      const at = new Date().toISOString();
-      order.status = d.to;
-      order.partnerLink.usedAt = at;
-      order.history.push({ stage: 'Socio', action: d.action, user: C.partner.name, at, comment, via: 'mediante link' });
-      C.persist();
+      const batch = C.batchByToken(token);
+      confirming = false;
+      if (C.batchState(batch) === 'active') {
+        const at = new Date().toISOString();
+        C.batchPending(batch).forEach((o) => {
+          const mark = marks.get(o.code);
+          if (!mark) return;
+          const approved = mark.decision === 'approve';
+          o.status = approved ? 'Aprobada por socio' : 'Rechazada';
+          o.history.push({ stage: 'Socio', action: approved ? 'Aprobada' : 'Rechazada', user: C.partner.name, at, comment: approved ? '' : mark.comment.trim(), via: `mediante link ${batch.code}` });
+        });
+        C.persist();
+      }
+      marks.clear();
       render();
       window.scrollTo(0, 0);
     }
 
+    $('content').addEventListener('input', (e) => {
+      if ('comment' in e.target.dataset) marks.get(e.target.closest('[data-order]').dataset.order).comment = e.target.value;
+    });
     $('content').addEventListener('click', (e) => {
-      const choice = e.target.closest('[data-decision]');
-      if (choice) {
-        const d = DECISIONS[choice.dataset.decision];
-        $('buttons').classList.add('hidden');
-        $('confirm').classList.remove('hidden');
-        $('confirm').innerHTML = `
-          <label class="label" for="comment">${d.label}</label>
-          <textarea id="comment" rows="3" class="field resize-none"></textarea>
-          <div class="mt-3 grid grid-cols-2 gap-3">
-            <button data-back class="h-12 rounded-xl bg-white border border-ink-200 hover:border-ink-300 font-medium">Volver</button>
-            <button data-confirm="${choice.dataset.decision}" class="h-12 rounded-xl text-white font-medium ${choice.dataset.decision === 'approve' ? 'bg-brand-500 hover:bg-brand-600' : 'bg-rose-600 hover:bg-rose-700'}">${d.confirm}</button>
-          </div>`;
-        return $('comment').focus();
+      const button = e.target.closest('button');
+      if (!button) return;
+      const { dataset } = button;
+      if ('send' in dataset) return send();
+      confirming = 'review' in dataset;
+      if (dataset.mark) {
+        const code = button.closest('[data-order]').dataset.order;
+        const previous = marks.get(code);
+        // Pressing the same option again clears it.
+        previous?.decision === dataset.mark ? marks.delete(code) : marks.set(code, { decision: dataset.mark, comment: previous?.comment || '' });
       }
-      if (e.target.closest('[data-back]')) {
-        $('confirm').classList.add('hidden');
-        return $('buttons').classList.remove('hidden');
-      }
-      const ok = e.target.closest('[data-confirm]');
-      if (ok) decide(ok.dataset.confirm, $('comment').value.trim());
+      if ('all' in dataset) C.batchPending(C.batchByToken(token)).forEach((o) => marks.set(o.code, { decision: 'approve', comment: '' }));
+      render();
+      // Rendering replaces the buttons: keep the keyboard focus.
+      if (dataset.mark) $('content').querySelector(`[data-order="${button.closest('[data-order]').dataset.order}"] [data-mark="${dataset.mark}"]`)?.focus({ preventScroll: true });
     });
 
     render();

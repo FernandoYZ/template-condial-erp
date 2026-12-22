@@ -27,7 +27,8 @@ Open `index.html` in a browser (internet connection required for the CDNs), or s
 | `ordenes.html` | Logística tray: requirements to attend (with partial orders) and orders by status |
 | `orden-nueva.html?req=<code>` | Generate an order: items to include (partial allowed), quote comparison with cheapest flag and selection rationale, order data, PI balance check, IGV |
 | `orden.html?oc=<code>` | Order detail: approval path (Logística → Jefe/Gerente → Socio → Finanzas), decision history, lock after partner approval. Actions depend on the current user's permissions; the partner decides through a link |
-| `aprobar.html?t=<token>` | Partner page, without navigation: order summary, approve or reject. The link serves one order and one decision, expires after 7 days and stops working when replaced |
+| `ordenes.html#partner` | Group validated orders and prepare one link for the partner; replace the link or undo the group |
+| `aprobar.html?t=<token>` | Partner page, without navigation: every order in the group, each approved or rejected on its own. He can leave some undecided and return with the same link. It expires after 7 days and stops working when replaced |
 
 | `finanzas.html` | Finanzas tray: only orders with all approvals; to review, observed, pending payment and paid |
 | `expediente.html?oc=<code>` | Payment file: approvals from history, supplier invoice check (must match the order), observe / lift observation, total payment with tax deduction (detracción, retención), voucher required, duplicate-payment guard |
@@ -42,16 +43,16 @@ Switch users from the avatar in the top bar (demo). Every user can create requir
 | Role | Can |
 |---|---|
 | Administrador | Manage suppliers and products, view Finanzas |
-| Logística | Generate and authorize orders, issue the partner link |
-| Jefe/Gerente de Obra | Validate orders, issue the partner link |
+| Logística | Generate and authorize orders, send groups to the partner |
+| Jefe/Gerente de Obra | Validate orders, send groups to the partner |
 | Finanzas | Review payment files and register payments |
 | Solicitante | Create requirements and view |
 
 The same Logística user may generate and authorize an order (confirmed 2026-12-21).
 
-The partner is not a user. Validating an order creates the link, which the order page shows only until emails exist.
+The partner is not a user. Validated orders are sent to him in groups; the tray shows the link only until emails exist.
 These checks are UI only. In production the backend must enforce every permission, store only a hash of the link token,
-email the link straight to the partner and never show it to internal users: whoever holds it can decide the order.
+email the link straight to the partner and never show it to internal users: whoever holds it can decide the orders.
 
 ## Simulated latency
 

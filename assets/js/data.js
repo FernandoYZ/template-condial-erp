@@ -368,6 +368,15 @@ CONDIAL.requests = [
   { code: 'REQ-0301', projectId: 3, date: '2026-12-04', type: 'Servicios', summary: 'Póliza SCTR del personal de obra', requester: 'J. Velásquez', stage: 'Finanzas',
     reason: 'Renovación mensual del SCTR (salud y pensión).', needBy: '2026-12-06', receiver: 'Administración de obra',
     lines: [{ id: 1, product: 'Póliza SCTR salud y pensión – diciembre', qty: 1, unit: 'glb', code: 'A.02.03', supplierId: 107, estPrice: 3420 }] },
+  { code: 'REQ-0300', projectId: 2, date: '2026-12-03', type: 'Bienes', summary: 'Ladrillo King Kong para tabiquería', requester: 'J. Aiquipa', stage: 'Socio',
+    reason: 'Tabiquería de camerinos y servicios higiénicos.', needBy: '2026-12-28', receiver: 'Almacén de obra',
+    lines: [{ id: 1, product: 'Ladrillo King Kong 18 huecos', qty: 6000, unit: 'und', code: 'A.01.03.01', supplierId: 101, estPrice: 1.3 }] },
+  { code: 'REQ-0299', projectId: 5, date: '2026-12-02', type: 'Bienes', summary: 'Cable y tablero para la planta de concreto', requester: 'A. Galindo', stage: 'Socio',
+    reason: 'Ampliación de la energía provisional.', needBy: '2026-12-27', receiver: 'Almacén Cascapampa',
+    lines: [
+      { id: 1, product: 'Cable NYY 3x10 mm²', qty: 150, unit: 'm', code: 'A.01.02.03', supplierId: 105, estPrice: 18.4 },
+      { id: 2, product: 'Tablero eléctrico de obra 12 polos', qty: 1, unit: 'und', code: 'A.01.02.03', supplierId: 105, estPrice: 1250 },
+    ] },
 ];
 
 // Historical imputations (requerimientos_detalles: producto_servicio + id_codigo_pi),
@@ -509,7 +518,7 @@ CONDIAL.users = [
   { id: 6, name: 'Miguel Vasquez', role: 'Administrador' },
   { id: 7, name: 'José Luis Benavides', role: 'Administrador' },
 ];
-// The partner is not a system user: he decides each order through a personal link.
+// The partner is not a system user: he decides groups of orders through a link.
 CONDIAL.partner = { name: 'Pablito De Los Backyardigans', linkDays: 7 };
 // People who receive orders on site but are not active system users.
 CONDIAL.siteContacts = ['Juan Velásquez', 'Juan Aiquipa'];
@@ -723,6 +732,37 @@ CONDIAL.orders = [
     ],
     invoice: { type: 'Factura', number: 'F001-00120344', date: '2026-12-08', amount: 3420, file: 'f001-120344.pdf' },
   },
+  {
+    code: 'OC-0328-26', type: 'Compra de materiales e insumos', reqCode: 'REQ-0300', projectId: 2, date: '2026-12-04',
+    supplierId: 101, accountIndex: 0, deliveryPlace: 'Almacén de obra – Puerto Malabrigo', attention: 'Juan Aiquipa', payment: 'Transferencia', receipt: 'Factura', deliveryDate: '2026-12-26', reference: 'Cotización FM-318', includesIgv: true,
+    lines: [
+      { lineId: 1, product: 'Ladrillo King Kong 18 huecos', qty: 6000, unit: 'und', code: 'A.01.03.01', price: 1.28 },
+    ],
+    quotes: [{ supplierId: 101, date: '2026-12-04', validity: '2026-12-31', conditions: 'Entrega en obra', file: 'cot-fm-318.pdf', prices: { 1: 1.28 } }],
+    selectedQuote: 0, justification: 'Proveedor habitual con stock disponible.',
+    status: 'Pendiente del socio',
+    history: [
+      orderEvent('Logística', 'Orden generada', 'Jackeline Huari', '2026-12-04T09:00:00'),
+      orderEvent('Logística', 'Autorizada', 'Jackeline Huari', '2026-12-04T11:00:00'),
+      orderEvent('Jefe/Gerente de Obra', 'Validada', 'Annie Galindo', '2026-12-04T16:30:00'),
+    ],
+  },
+  {
+    code: 'OC-0327-26', type: 'Compra de materiales e insumos', reqCode: 'REQ-0299', projectId: 5, date: '2026-12-03',
+    supplierId: 105, accountIndex: 0, deliveryPlace: 'Almacén Cascapampa', attention: 'Annie Galindo', payment: 'Transferencia', receipt: 'Factura', deliveryDate: '2026-12-26', reference: 'Cotización EA-771', includesIgv: true,
+    lines: [
+      { lineId: 1, product: 'Cable NYY 3x10 mm²', qty: 150, unit: 'm', code: 'A.01.02.03', price: 18.2 },
+      { lineId: 2, product: 'Tablero eléctrico de obra 12 polos', qty: 1, unit: 'und', code: 'A.01.02.03', price: 1240 },
+    ],
+    quotes: [{ supplierId: 105, date: '2026-12-03', validity: '2026-12-31', conditions: 'Entrega en obra', file: 'cot-ea-771.pdf', prices: { 1: 18.2, 2: 1240 } }],
+    selectedQuote: 0, justification: 'Proveedor habitual con stock disponible.',
+    status: 'Pendiente del socio',
+    history: [
+      orderEvent('Logística', 'Orden generada', 'Jackeline Huari', '2026-12-03T09:00:00'),
+      orderEvent('Logística', 'Autorizada', 'Jackeline Huari', '2026-12-03T11:00:00'),
+      orderEvent('Jefe/Gerente de Obra', 'Validada', 'Alex Manco', '2026-12-03T16:30:00'),
+    ],
+  },
 ];
 
 // Payments registered by Finanzas (legacy pagos_finanzas). One payment per order, total amount.
@@ -737,10 +777,13 @@ CONDIAL.payments = [
   },
 ];
 
+// Groups of orders sent to the partner. One link per group; each order gets its own decision.
+CONDIAL.partnerBatches = [];
+
 // Demo persistence: Administración writes here so other pages see the changes.
 (function () {
-  const KEY = (CONDIAL.storageKey = 'condial.demo.v2');
-  const KEYS = ['suppliers', 'products', 'pendingProducts', 'requests', 'orders', 'payments'];
+  const KEY = (CONDIAL.storageKey = 'condial.demo.v3');
+  const KEYS = ['suppliers', 'products', 'pendingProducts', 'requests', 'orders', 'payments', 'partnerBatches'];
   // Also used to re-read changes made in another tab before deciding on an order.
   CONDIAL.restore = () => {
     try {

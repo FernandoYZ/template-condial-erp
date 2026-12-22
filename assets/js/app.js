@@ -109,31 +109,44 @@
       (o) =>
         (C.can('orden.autorizar') && o.status === 'Pendiente de Logística') ||
         (C.can('orden.validar') && o.status === 'Pendiente de Jefe/Gerente') ||
+        (C.can('orden.enviar_link_socio') && o.status === 'Pendiente del socio' && !C.batchOf(o)) ||
         (C.can('pago.registrar') && o.status !== 'Pagada' && C.financeStatuses.includes(o.status))
     ).length;
 
-  // ---------- Partner link: one order, one decision, with expiry ----------
-  // A new link replaces the previous one, which stops working.
-  C.createPartnerLink = (order) => {
-    const bytes = crypto.getRandomValues(new Uint8Array(16));
-    const now = Date.now();
-    order.partnerLink = {
-      token: Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(''),
-      createdAt: new Date(now).toISOString(),
-      expiresAt: new Date(now + C.partner.linkDays * 86400000).toISOString(),
-      usedAt: null,
-    };
+  // ---------- Partner batches: several orders, one link, one decision per order ----------
+  const newLink = () => ({
+    token: Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''),
+    expiresAt: new Date(Date.now() + C.partner.linkDays * 86400000).toISOString(),
+  });
+  C.batchOf = (order) => C.partnerBatches.find((b) => b.orders.includes(order.code)) || null;
+  C.batchOrders = (batch) => batch.orders.map(C.orderByCode).filter(Boolean);
+  C.batchPending = (batch) => C.batchOrders(batch).filter((o) => o.status === 'Pendiente del socio');
+  // Validated orders that are not in any batch yet.
+  C.ordersToSend = () => C.orders.filter((o) => o.status === 'Pendiente del socio' && !C.batchOf(o));
+  C.createBatch = (codes) => {
+    const allowed = C.ordersToSend().map((o) => o.code).filter((code) => codes.includes(code));
+    if (!allowed.length) return null;
+    const seq = C.partnerBatches.reduce((max, b) => Math.max(max, Number(b.code.split('-')[1])), 0) + 1;
+    const batch = { code: `ENV-${String(seq).padStart(4, '0')}`, orders: allowed, createdBy: C.user.name, createdAt: new Date().toISOString(), ...newLink() };
+    C.partnerBatches.push(batch);
+    return batch;
   };
-  C.partnerLinkUrl = (order) => new URL(`aprobar.html?t=${order.partnerLink.token}`, location.href).href;
-  // 'invalid' | 'used' | 'expired' | 'active'
-  C.partnerLinkState = (order) => {
-    const link = order?.partnerLink;
-    if (!link) return 'invalid';
-    if (link.usedAt) return 'used';
-    if (order.status !== 'Pendiente del socio') return 'invalid';
-    return Date.now() >= new Date(link.expiresAt).getTime() ? 'expired' : 'active';
+  // The previous link stops working.
+  C.renewBatchLink = (batch) => Object.assign(batch, newLink());
+  // Undecided orders go back to the list; decided ones stay as part of the batch.
+  C.undoBatch = (batch) => {
+    batch.orders = C.batchOrders(batch).filter((o) => o.status !== 'Pendiente del socio').map((o) => o.code);
+    Object.assign(batch, newLink());
+    if (!batch.orders.length) C.partnerBatches = C.partnerBatches.filter((b) => b !== batch);
   };
-  C.orderByPartnerToken = (token) => (token && C.orders.find((o) => o.partnerLink?.token === token)) || null;
+  C.batchUrl = (batch) => new URL(`aprobar.html?t=${batch.token}`, location.href).href;
+  C.batchByToken = (token) => (token && C.partnerBatches.find((b) => b.token === token)) || null;
+  // 'invalid' | 'done' | 'expired' | 'active'
+  C.batchState = (batch) => {
+    if (!batch) return 'invalid';
+    if (!C.batchPending(batch).length) return 'done';
+    return Date.now() >= new Date(batch.expiresAt).getTime() ? 'expired' : 'active';
+  };
 
   // ---------- Orders domain helpers ----------
   C.supplier = (id) => C.suppliers.find((x) => x.id === id) || null;

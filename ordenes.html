@@ -27,11 +27,15 @@
 
     <div class="segmented" role="tablist" id="tabs">
       <button role="tab" data-tab="pending" aria-selected="true">Requerimientos por atender <span id="tab-pending-n" class="ml-1 text-[10px] px-1.5 py-px rounded-full bg-brand-500 text-white"></span></button>
+      <button role="tab" data-tab="partner" id="tab-partner" aria-selected="false">Enviar al socio <span id="tab-partner-n" class="ml-1 text-[10px] px-1.5 py-px rounded-full bg-brand-500 text-white"></span></button>
       <button role="tab" data-tab="orders" aria-selected="false">Órdenes</button>
     </div>
 
     <!-- Requirements to attend -->
     <section id="panel-pending" class="space-y-3"></section>
+
+    <!-- Groups of orders for the partner -->
+    <section id="panel-partner" class="hidden space-y-6"></section>
 
     <!-- Orders -->
     <section id="panel-orders" class="hidden space-y-4">
@@ -95,16 +99,19 @@
         if (b) cards[Number(b.dataset.counter)].action();
       };
       $('tab-pending-n').textContent = toAttend().length;
+      $('tab-partner-n').textContent = C.ordersToSend().length;
+      $('tab-partner-n').classList.toggle('hidden', !C.ordersToSend().length);
     }
 
     // ---------- Tabs ----------
     function showTab(tab, status) {
       document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
       $('panel-pending').classList.toggle('hidden', tab !== 'pending');
+      $('panel-partner').classList.toggle('hidden', tab !== 'partner');
       $('panel-orders').classList.toggle('hidden', tab !== 'orders');
       if (status) $('status-filter').value = status;
       history.replaceState(null, '', '#' + tab);
-      tab === 'pending' ? loadPending() : loadOrders();
+      ({ pending: loadPending, partner: renderPartner, orders: loadOrders })[tab]();
     }
     $('tabs').addEventListener('click', (e) => {
       const b = e.target.closest('[data-tab]');
@@ -172,6 +179,141 @@
           </div>`;
     }
 
+    // ---------- Groups of orders for the partner ----------
+    const picked = new Set();
+
+    function renderPartner() {
+      const ready = C.ordersToSend();
+      [...picked].forEach((code) => ready.some((o) => o.code === code) || picked.delete(code));
+      const sum = (orders) => C.money(orders.reduce((t, o) => t + C.orderTotals(o).total, 0));
+      const chosen = ready.filter((o) => picked.has(o.code));
+      const open = C.partnerBatches.filter((b) => C.batchState(b) !== 'done').reverse();
+
+      $('panel-partner').innerHTML = `
+        <div class="card overflow-hidden">
+          <div class="p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-semibold tracking-tight">Listas para enviar</h2>
+              <p class="text-[13px] text-ink-500">Elige las órdenes que irán juntas. ${C.escape(C.partner.name)} recibe un solo link y decide sobre cada una.</p>
+            </div>
+            ${ready.length ? `<label class="flex items-center gap-2 text-[13px] font-medium cursor-pointer"><input id="pick-all" type="checkbox" class="size-4 accent-brand-500" ${chosen.length === ready.length ? 'checked' : ''} /> Elegir todas</label>` : ''}
+          </div>
+          <div class="border-t border-ink-100 divide-y divide-ink-100">
+            ${
+              ready
+                .map(
+                  (o) => `<div class="flex items-center gap-4 px-5 py-3.5 ${picked.has(o.code) ? 'bg-brand-50/50' : ''}">
+                    <input type="checkbox" data-pick="${o.code}" aria-label="Elegir ${o.code}" class="size-4 accent-brand-500 shrink-0" ${picked.has(o.code) ? 'checked' : ''} />
+                    <div class="min-w-0 flex-1">
+                      <a href="orden.html?oc=${o.code}" class="font-mono text-[13px] font-medium hover:text-brand-600">${o.code}</a>
+                      <p class="text-[13px] text-ink-600">${C.escape(C.supplier(o.supplierId)?.name || '—')}</p>
+                      <p class="text-[11px] text-ink-500">${C.escape(C.findProject(o.projectId).alias)} · ${o.lines.length} ${o.lines.length === 1 ? 'ítem' : 'ítems'}</p>
+                    </div>
+                    <span class="text-sm font-medium tabular-nums">${C.money(C.orderTotals(o).total)}</span>
+                  </div>`
+                )
+                .join('') || '<p class="px-5 py-10 text-center text-sm text-ink-500">No hay órdenes por enviar. Aparecen aquí cuando el Jefe/Gerente las valida.</p>'
+            }
+          </div>
+          ${
+            ready.length
+              ? `<div class="border-t border-ink-100 p-5 flex flex-wrap items-center justify-between gap-3">
+                  <p class="text-[13px] text-ink-600">${chosen.length ? `<b class="font-medium text-ink-900">${chosen.length} ${chosen.length === 1 ? 'orden' : 'órdenes'}</b> por ${sum(chosen)}` : 'Ninguna orden elegida'}</p>
+                  <button id="create-batch" ${chosen.length ? '' : 'disabled'} class="h-10 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium disabled:opacity-40 disabled:pointer-events-none">Preparar envío</button>
+                </div>`
+              : ''
+          }
+        </div>
+        ${open.length ? '<h2 class="text-base font-semibold tracking-tight">Esperando al socio</h2>' : ''}
+        ${open
+          .map((b) => {
+            const orders = C.batchOrders(b);
+            const left = C.batchPending(b).length;
+            const expired = C.batchState(b) === 'expired';
+            return `<article class="card p-5" data-batch="${b.code}">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-mono text-[13px] font-medium">${b.code}</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-full ${expired ? 'bg-rose-50 text-rose-700' : 'bg-ink-100 text-ink-600'}">${expired ? 'Link vencido' : `Vence el ${C.dateTime(b.expiresAt)}`}</span>
+                <span class="text-[13px] text-ink-500">${orders.length - left} de ${orders.length} decididas · ${sum(orders)}</span>
+              </div>
+              <div class="mt-3 flex flex-wrap gap-2">${orders
+                .map((o) => `<a href="orden.html?oc=${o.code}" class="text-[12px] px-2.5 py-1 rounded-lg ${C.statusStyle(o.status)}"><span class="font-mono">${o.code}</span>${o.status === 'Pendiente del socio' ? '' : ` · ${o.status === 'Rechazada' ? 'Rechazada' : 'Aprobada'}`}</a>`)
+                .join('')}</div>
+              ${
+                expired
+                  ? ''
+                  : `<div class="mt-4 rounded-xl border border-dashed border-ink-300 p-3">
+                      <p class="text-[12px] text-ink-500">Más adelante se enviará por correo. <span class="text-[10px] px-1 rounded bg-ink-100">demo</span></p>
+                      <input data-url readonly aria-label="Link de ${b.code}" class="field mt-2 font-mono text-[12px]" value="${C.escape(C.batchUrl(b))}" />
+                    </div>`
+              }
+              <div class="mt-3 flex flex-wrap gap-2">
+                ${
+                  expired
+                    ? ''
+                    : `<button data-copy class="h-9 px-3.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-[13px] font-medium">Copiar link</button>
+                       <a href="${C.escape(C.batchUrl(b))}" target="_blank" rel="noopener" class="h-9 px-3.5 rounded-lg bg-white border border-ink-200 hover:border-ink-300 text-[13px] font-medium flex items-center">Abrir como socio</a>`
+                }
+                <button data-renew class="h-9 px-3.5 rounded-lg text-[13px] font-medium ${expired ? 'bg-brand-500 hover:bg-brand-600 text-white' : 'bg-white border border-ink-200 hover:border-ink-300'}">${expired ? 'Generar link nuevo' : 'Reemplazar link'}</button>
+                <button data-undo class="h-9 px-3.5 rounded-lg text-[13px] text-ink-500 hover:bg-ink-100">Deshacer envío</button>
+              </div>
+            </article>`;
+          })
+          .join('')}`;
+    }
+
+    $('panel-partner').addEventListener('change', (e) => {
+      if (e.target.id === 'pick-all') C.ordersToSend().forEach((o) => (e.target.checked ? picked.add(o.code) : picked.delete(o.code)));
+      else if (e.target.dataset.pick) e.target.checked ? picked.add(e.target.dataset.pick) : picked.delete(e.target.dataset.pick);
+      else return;
+      const focus = e.target.id ? '#pick-all' : `[data-pick="${e.target.dataset.pick}"]`;
+      renderPartner();
+      $('panel-partner').querySelector(focus).focus();
+    });
+
+    $('panel-partner').addEventListener('click', async (e) => {
+      const button = e.target.closest('button');
+      if (!button) return;
+      const card = button.closest('[data-batch]');
+      if ('copy' in button.dataset) {
+        const input = card.querySelector('[data-url]');
+        try {
+          await navigator.clipboard.writeText(input.value);
+          C.toast('success', 'Link copiado.');
+        } catch (err) {
+          input.select();
+          C.toast('info', 'Presiona Ctrl+C para copiarlo.', 'Link seleccionado');
+        }
+        return;
+      }
+      C.restore(); // the partner may have decided in another tab
+      if (button.id === 'create-batch') {
+        const batch = C.createBatch([...picked]);
+        if (batch) C.toast('success', `${batch.orders.length} ${batch.orders.length === 1 ? 'orden' : 'órdenes'} en un solo link.`, `Envío ${batch.code} preparado`);
+        else C.toast('warning', 'Esas órdenes ya se enviaron o cambiaron de estado.');
+        picked.clear();
+      } else {
+        const batch = C.partnerBatches.find((b) => b.code === card.dataset.batch);
+        if (batch && 'renew' in button.dataset) {
+          C.renewBatchLink(batch);
+          C.toast('success', 'El link anterior dejó de funcionar.', 'Link generado');
+        } else if (batch && 'undo' in button.dataset) {
+          C.undoBatch(batch);
+          C.toast('info', 'El link dejó de funcionar. Las órdenes sin decidir volvieron a la lista.', 'Envío deshecho');
+        }
+      }
+      C.persist();
+      renderCounters();
+      renderPartner();
+    });
+
+    window.addEventListener('storage', (e) => {
+      if (e.key !== C.storageKey) return;
+      C.restore();
+      renderCounters();
+      if (!$('panel-partner').classList.contains('hidden')) renderPartner();
+    });
+
     // ---------- Orders ----------
     $('status-filter').innerHTML = ['Todas', 'En aprobación', ...C.orderStatuses].map((s) => `<option>${s}</option>`).join('');
     $('status-filter').addEventListener('change', loadOrders);
@@ -205,7 +347,7 @@
             <td class="px-5 py-3.5">${C.escape(p.alias)}<p class="text-[11px] text-ink-500">${C.date(o.date)}</p></td>
             <td class="px-5 py-3.5">${C.escape(sup?.name || '—')}</td>
             <td class="px-5 py-3.5 text-right tabular-nums">${C.money(C.orderTotals(o).total)}</td>
-            <td class="px-5 py-3.5"><span class="text-[11px] font-medium px-2 py-1 rounded-full whitespace-nowrap ${C.statusStyle(o.status)}">${o.status}</span></td>
+            <td class="px-5 py-3.5"><span class="text-[11px] font-medium px-2 py-1 rounded-full whitespace-nowrap ${C.statusStyle(o.status)}">${o.status}</span>${o.status === 'Pendiente del socio' ? `<p class="mt-1 text-[11px] text-ink-500">${C.batchOf(o) ? `Enviada en ${C.batchOf(o).code}` : 'Por enviar'}</p>` : ''}</td>
             <td class="px-5 py-3.5 text-right"><a href="orden.html?oc=${o.code}" class="text-[13px] font-medium ${action ? 'text-brand-600 hover:text-brand-700' : 'text-ink-500 hover:text-ink-900'}">${action || 'Ver'}</a></td>
           </tr>`;
             })
@@ -214,7 +356,10 @@
     }
 
     renderCounters();
-    showTab(location.hash === '#orders' ? 'orders' : 'pending');
+    const canSend = C.can('orden.enviar_link_socio');
+    $('tab-partner').classList.toggle('hidden', !canSend);
+    const tabFromHash = location.hash.slice(1);
+    showTab(tabFromHash === 'orders' || (tabFromHash === 'partner' && canSend) ? tabFromHash : 'pending');
   </script>
 </body>
 </html>

@@ -182,7 +182,7 @@
       send: { to: 'Pendiente de Logística', stage: 'Logística', action: 'Enviada a autorización', toast: 'Quedó pendiente de autorización de Logística.' },
       authorize: { to: 'Pendiente de Jefe/Gerente', stage: 'Logística', action: 'Autorizada', toast: 'Pasó al Jefe/Gerente de Obra.' },
       return: { to: 'En preparación', stage: 'Logística', action: 'Devuelta a preparación', toast: 'Volvió a preparación.' },
-      validate: { to: 'Pendiente del socio', stage: 'Jefe/Gerente de Obra', action: 'Validada', toast: 'Pasó al Socio para su decisión.' },
+      validate: { to: 'Pendiente del socio', stage: 'Jefe/Gerente de Obra', action: 'Validada', toast: 'Quedó lista para enviarse al socio.' },
       observe: { to: 'Pendiente de Logística', stage: 'Jefe/Gerente de Obra', action: 'Devuelta a Logística', toast: 'Volvió a Logística con observaciones.' },
     };
 
@@ -194,53 +194,26 @@
       return `Esperando a ${who}. Tu rol (${C.user.role}) no tiene acciones en esta etapa.`;
     }
 
-    // Until emails exist, the link is shown here so the demo can be walked through.
-    function renderPartnerLink() {
-      const active = C.partnerLinkState(order) === 'active';
-      const expired = C.partnerLinkState(order) === 'expired';
+    // Orders are sent to the partner in groups, from the orders tray.
+    function renderPartnerStep() {
+      const batch = C.batchOf(order);
+      const others = batch ? batch.orders.length - 1 : 0;
+      const text = !batch
+        ? 'Está lista para enviarse al socio, sola o junto con otras órdenes.'
+        : C.batchState(batch) === 'expired'
+          ? `El link del envío ${batch.code} venció sin una decisión sobre esta orden.`
+          : `Enviada a ${C.partner.name} en ${batch.code}${others ? `, junto con ${others} ${others === 1 ? 'orden más' : 'órdenes más'}` : ''}. Vence el ${C.dateTime(batch.expiresAt)}`;
       $('actions').innerHTML = `
-        <div class="rounded-2xl border border-dashed border-ink-300 p-4">
-          <p class="text-[13px] font-medium">Link de aprobación para ${C.escape(C.partner.name)} <span class="text-[10px] px-1 rounded bg-ink-100 text-ink-500">demo</span></p>
-          <p class="mt-1 text-[12px] text-ink-500">${
-            active
-              ? `Sirve solo para esta orden y una única decisión. Más adelante se enviará por correo. Vence el ${C.dateTime(order.partnerLink.expiresAt)}`
-              : expired
-                ? 'El link venció sin una decisión. Genera uno nuevo.'
-                : 'Todavía no hay un link para esta orden.'
-          }</p>
-          ${active ? `<input id="partner-url" readonly aria-label="Link de aprobación" class="field mt-3 font-mono text-[12px]" value="${C.escape(C.partnerLinkUrl(order))}" />` : ''}
-          <div class="mt-3 flex flex-wrap gap-2">
-            ${
-              active
-                ? `<button id="copy-link" class="h-10 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium">Copiar link</button>
-                   <a href="${C.escape(C.partnerLinkUrl(order))}" target="_blank" rel="noopener" class="h-10 px-4 rounded-xl bg-white border border-ink-200 hover:border-ink-300 text-sm font-medium flex items-center">Abrir como socio</a>`
-                : ''
-            }
-            <button id="new-link" class="h-10 px-4 rounded-xl text-sm font-medium ${active ? 'bg-white border border-ink-200 hover:border-ink-300' : 'bg-brand-500 hover:bg-brand-600 text-white'}">${active ? 'Reemplazar link' : 'Generar link'}</button>
-          </div>
+        <div class="rounded-2xl bg-ink-50 p-4 flex flex-wrap items-center justify-between gap-3">
+          <p class="text-[13px] text-ink-600">${C.escape(text)}</p>
+          <a href="ordenes.html#partner" class="h-10 px-4 rounded-xl text-sm font-medium flex items-center ${batch ? 'bg-white border border-ink-200 hover:border-ink-300' : 'bg-brand-500 hover:bg-brand-600 text-white'}">${batch ? 'Ver envío' : 'Preparar envío'}</a>
         </div>`;
-      $('new-link').onclick = () => {
-        C.createPartnerLink(order);
-        C.persist();
-        C.toast('success', active ? 'El link anterior dejó de funcionar.' : 'Ya puedes compartirlo con el socio.', 'Link generado');
-        renderActions();
-      };
-      if (active)
-        $('copy-link').onclick = async () => {
-          try {
-            await navigator.clipboard.writeText($('partner-url').value);
-            C.toast('success', 'Link copiado.');
-          } catch (e) {
-            $('partner-url').select();
-            C.toast('info', 'Presiona Ctrl+C para copiarlo.', 'Link seleccionado');
-          }
-        };
     }
 
     function renderActions() {
       const acts = actionsFor();
       if (!acts.length) {
-        if (order.status === 'Pendiente del socio' && C.can('orden.enviar_link_socio')) return renderPartnerLink();
+        if (order.status === 'Pendiente del socio' && C.can('orden.enviar_link_socio')) return renderPartnerStep();
         if (C.financeStatuses.includes(order.status) && order.status !== 'Pagada' && C.can('finanzas.ver')) {
           $('actions').innerHTML = `<a href="expediente.html?oc=${order.code}" class="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium"><iconify-icon icon="solar:wallet-money-linear" class="text-lg"></iconify-icon>Abrir expediente de pago</a>`;
           return;
@@ -292,7 +265,6 @@
         }
         const t = TRANSITIONS[act.id];
         order.status = t.to;
-        if (t.to === 'Pendiente del socio') C.createPartnerLink(order);
         order.history.push({ stage: t.stage, action: t.action, user: C.user.name, at: new Date().toISOString(), comment });
         C.persist();
         C.toast('success', t.toast, `${order.code} · ${t.action}`);
