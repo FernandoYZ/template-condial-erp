@@ -144,7 +144,12 @@
                 <iconify-icon icon="solar:document-add-linear" class="text-lg"></iconify-icon> Cotizar y generar orden
               </a>` : ''}
             </div>
-            <div class="mt-4 rounded-xl bg-ink-50/70 divide-y divide-ink-100 text-[13px]">
+            <details class="group mt-4 rounded-xl bg-ink-50/70 text-[13px]">
+              <summary class="flex items-center gap-2 px-3 py-2.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden rounded-xl hover:bg-ink-100/60 font-medium">
+                <iconify-icon icon="solar:alt-arrow-right-linear" class="text-ink-500 transition-transform group-open:rotate-90"></iconify-icon>
+                ${pending.length} ${pending.length === 1 ? 'ítem pendiente' : 'ítems pendientes'}
+              </summary>
+              <div class="border-t border-ink-100 divide-y divide-ink-100">
               ${pending
                 .map(
                   (l) => `
@@ -155,7 +160,8 @@
                 </div>`
                 )
                 .join('')}
-            </div>
+              </div>
+            </details>
           </article>`;
             })
             .join('')
