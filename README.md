@@ -25,10 +25,10 @@ Open `index.html` in a browser (internet connection required for the CDNs), or s
 | `requerimiento.html[?id=<id>]` | New requirement: project → data → items (PI code combobox) → send. Sending is blocked while any PI code exceeds its balance |
 
 | `ordenes.html` | Logística tray: requirements to attend (with partial orders) and orders by status |
-| `orden-nueva.html?req=<code>` | Generate an order: items to include (partial allowed), quote comparison with cheapest flag and selection rationale, order data, PI balance check, IGV |
+| `orden-nueva.html?req=<code>` | Generate an order: items to include (partial allowed), quote comparison with cheapest flag and optional comment on the choice, order data, PI balance check, IGV |
 | `orden.html?oc=<code>` | Order detail: approval path (Logística → Jefe/Gerente → Socio → Finanzas), decision history, lock after partner approval. Actions depend on the current user's permissions; the partner decides through a link |
 | `ordenes.html#partner` | Group validated orders and prepare one link for the partner; replace the link or undo the group |
-| `aprobar.html?t=<token>` | Partner page, without navigation: list of the orders in the group. He opens each one to see its detail and support (requirement, quotes, selection reason, previous reviews) and approves or rejects it there. He can leave some undecided and return with the same link. It expires after 7 days and stops working when replaced |
+| `aprobar.html?t=<token>` | Partner page, without navigation. Each order shows its purpose and how its quote compares, expands to the full detail and support, and is approved or rejected on its card; the rest can be approved together. He can leave some undecided and return with the same link. It expires after 7 days and stops working when replaced |
 
 | `finanzas.html` | Finanzas tray: only orders with all approvals; to review, observed, pending payment and paid |
 | `expediente.html?oc=<code>` | Payment file: approvals from history, supplier invoice check (must match the order), observe / lift observation, total payment with tax deduction (detracción, retención), voucher required, duplicate-payment guard |

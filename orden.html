@@ -324,7 +324,7 @@
             })
             .join('')
         : '<p class="text-sm text-ink-500">Sin cotizaciones registradas.</p>';
-      $('justification').innerHTML = order.justification ? `<p class="text-[12px] text-ink-600 rounded-xl bg-ink-50 p-3"><b class="font-medium">Sustento de la selección:</b> ${C.escape(order.justification)}</p>` : '';
+      $('justification').innerHTML = order.justification ? `<p class="text-[12px] text-ink-600 rounded-xl bg-ink-50 p-3"><b class="font-medium">Comentario sobre la elección:</b> ${C.escape(order.justification)}</p>` : '';
 
       const sup = C.supplier(order.supplierId);
       const acc = sup && order.accountIndex != null ? sup.accounts[order.accountIndex] : null;

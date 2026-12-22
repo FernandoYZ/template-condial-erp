@@ -31,57 +31,29 @@
     const C = window.CONDIAL;
     const $ = (id) => document.getElementById(id);
     const token = C.param('t');
-    let choice = null; // decision being confirmed in the open order
+    let asking = null; // what is being confirmed: { code, approve } for one order, { all: true } for the rest
 
     const message = (icon, color, title, text) =>
       `<section class="card p-8 text-center"><iconify-icon icon="${icon}" class="text-5xl ${color}"></iconify-icon>
         <h1 class="mt-3 text-lg font-semibold tracking-tight">${C.escape(title)}</h1><p class="mt-1 text-sm text-ink-500">${C.escape(text)}</p></section>`;
-    const card = (title, body) => `<section class="card p-5"><h2 class="text-base font-semibold tracking-tight">${title}</h2>${body}</section>`;
     const row = (k, v) => `<div class="flex justify-between gap-4 py-2"><dt class="text-ink-500 shrink-0">${k}</dt><dd class="font-medium text-right">${C.escape(v || '—')}</dd></div>`;
     const isPending = (o) => o.status === 'Pendiente del socio';
     const supplierName = (id) => C.supplier(id)?.name || '—';
     const total = (o) => C.money(C.orderTotals(o).total);
     const decisionOf = (o) => [...o.history].reverse().find((e) => e.stage === 'Socio');
+    const sum = (orders) => C.money(orders.reduce((t, o) => t + C.orderTotals(o).total, 0));
+    const lowestQuote = (o) => Math.min(...o.quotes.map((q) => quoteSum(o, q)));
+    const quoteSum = (o, q) => o.lines.reduce((t, l) => t + l.qty * (Number(q.prices[l.lineId]) || 0), 0);
 
-    // ---------- List ----------
-    function renderList(batch) {
-      const orders = C.batchOrders(batch);
-      const pending = orders.filter(isPending);
-      const item = (o) => {
-        const [text, style] = isPending(o) ? ['Por revisar', 'bg-brand-50 text-brand-700'] : o.status === 'Rechazada' ? ['Rechazada', 'bg-rose-50 text-rose-700'] : ['Aprobada', 'bg-emerald-50 text-emerald-700'];
-        return `<a href="#${o.code}" class="card card-hover p-4 flex items-center gap-3">
-          <span class="min-w-0 flex-1">
-            <span class="flex items-center gap-2"><span class="font-mono text-[14px] font-semibold">${o.code}</span><span class="text-[11px] font-medium px-2 py-0.5 rounded-full ${style}">${text}</span></span>
-            <span class="mt-1 block text-[13px]">${C.escape(supplierName(o.supplierId))}</span>
-            <span class="block text-[12px] text-ink-500">${C.escape(C.findProject(o.projectId).alias)}</span>
-          </span>
-          <span class="font-semibold tabular-nums whitespace-nowrap">${total(o)}</span>
-          <iconify-icon icon="solar:alt-arrow-right-linear" class="text-ink-400"></iconify-icon>
-        </a>`;
-      };
-      $('content').innerHTML = `
-        ${
-          pending.length
-            ? `<div>
-                <p class="text-sm text-ink-500">Hola, ${C.escape(C.partner.name)}.</p>
-                <h1 class="mt-1 text-2xl font-semibold tracking-tight">${pending.length === 1 ? '1 orden espera' : `${pending.length} órdenes esperan`} tu decisión</h1>
-                <p class="mt-1 text-sm text-ink-500">Abre cada una para ver su detalle y sustento, y decide. El link vence el ${C.dateTime(batch.expiresAt)}</p>
-              </div>`
-            : message('solar:check-circle-bold', 'text-emerald-500', 'Listo, decidiste sobre todas las órdenes', 'Quedó registrado. No tienes que hacer nada más.')
-        }
-        <div class="space-y-3">${[...pending, ...orders.filter((o) => !isPending(o))].map(item).join('')}</div>`;
-    }
-
-    // ---------- One order: detail, support and decision ----------
     function quoteList(o) {
       if (!o.quotes.length) return '<p class="mt-2 text-sm text-ink-500">Sin cotizaciones registradas.</p>';
-      const sums = o.quotes.map((q) => o.lines.reduce((t, l) => t + l.qty * (Number(q.prices[l.lineId]) || 0), 0));
-      const lowest = Math.min(...sums);
+      const sums = o.quotes.map((q) => quoteSum(o, q));
+      const lowest = lowestQuote(o);
       return `<ul class="mt-3 space-y-2 text-[13px]">${o.quotes
         .map((q, i) => {
           const chosen = i === o.selectedQuote;
           const notes = [q.conditions, q.validity && `vigente hasta ${C.date(q.validity)}`].filter(Boolean).join(' · ');
-          return `<li class="rounded-xl border px-3 py-2.5 ${chosen ? 'border-brand-200 bg-brand-50/60' : 'border-ink-100'}">
+          return `<li class="rounded-xl border px-3 py-2.5 ${chosen ? 'border-brand-200 bg-brand-50/60' : 'bg-white border-ink-100'}">
             <div class="flex justify-between gap-4 font-medium"><span>${C.escape(supplierName(q.supplierId))}</span><span class="tabular-nums whitespace-nowrap">${C.money(sums[i])}</span></div>
             <p class="text-[12px] text-ink-500">${C.escape(notes)}</p>
             <div class="mt-1.5 flex flex-wrap items-center gap-2">
@@ -92,111 +64,163 @@
           </li>`;
         })
         .join('')}</ul>
-        ${o.quotes.length === 1 ? '<p class="mt-2 text-[12px] text-amber-700">Solo se registró una cotización.</p>' : ''}`;
+`;
     }
 
-    function decisionBox(o) {
-      if (!isPending(o)) {
-        const ev = decisionOf(o);
-        const no = o.status === 'Rechazada';
-        return `<section class="card p-5"><p class="font-medium flex items-center gap-2 ${no ? 'text-rose-700' : 'text-emerald-700'}"><iconify-icon icon="${no ? 'solar:close-circle-bold' : 'solar:check-circle-bold'}" class="text-xl"></iconify-icon>${ev.action} el ${C.dateTime(ev.at)}</p>${ev.comment ? `<p class="mt-1 text-sm text-ink-600">${C.escape(ev.comment)}</p>` : ''}</section>`;
-      }
-      if (!choice)
-        return `<section class="card p-5"><p class="text-[13px] text-ink-500 text-center">La decisión es definitiva.</p>
-          <div class="mt-3 grid grid-cols-2 gap-3">
-            <button data-choose="reject" class="h-12 rounded-xl bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 font-medium">Rechazar</button>
-            <button data-choose="approve" class="h-12 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-medium">Aprobar</button>
-          </div></section>`;
-      const yes = choice === 'approve';
-      return `<section class="card p-5">
-        <p class="font-medium">¿${yes ? 'Aprobar' : 'Rechazar'} ${o.code} por ${total(o)}?</p>
-        <label class="label mt-3" for="comment">${yes ? 'Comentario (opcional)' : 'Motivo del rechazo (opcional)'}</label>
-        <textarea id="comment" rows="3" class="field resize-none"></textarea>
-        <div class="mt-3 grid grid-cols-2 gap-3">
-          <button data-back class="h-12 rounded-xl bg-white border border-ink-200 hover:border-ink-300 font-medium">Volver</button>
-          <button data-confirm class="h-12 rounded-xl text-white font-medium ${yes ? 'bg-brand-500 hover:bg-brand-600' : 'bg-rose-600 hover:bg-rose-700'}">Sí, ${yes ? 'aprobar' : 'rechazar'}</button>
-        </div></section>`;
+    // The support in one line, so most orders can be decided without opening them.
+    function quoteHint(o) {
+      const n = o.quotes.length;
+      if (!n) return ['Sin cotizaciones', 'text-amber-700'];
+      if (n === 1) return ['Una sola cotización', 'text-amber-700'];
+      const extra = quoteSum(o, o.quotes[o.selectedQuote]) - lowestQuote(o);
+      return extra > 0.005 ? [`${n} cotizaciones · cuesta ${C.money(extra)} más que la más económica`, 'text-amber-700'] : [`${n} cotizaciones · es la más económica`, 'text-emerald-700'];
     }
 
-    function renderOrder(o) {
-      const project = C.findProject(o.projectId);
+    function details(o) {
       const supplier = C.supplier(o.supplierId);
       const req = C.requestByCode(o.reqCode);
       const totals = C.orderTotals(o);
       const piName = (code) => C.piTemplate.find((r) => r.code === code)?.name || '';
-      $('content').innerHTML = `
-        <div>
-          <a href="#" class="inline-flex items-center gap-1 min-h-9 text-sm text-ink-500 hover:text-ink-900"><iconify-icon icon="solar:arrow-left-linear"></iconify-icon> Todas las órdenes</a>
-          <div class="mt-1 flex flex-wrap items-end justify-between gap-2">
-            <h1 class="text-2xl font-semibold tracking-tight font-mono">${o.code}</h1>
-            <p class="text-2xl font-semibold tracking-tight tabular-nums">${total(o)}</p>
-          </div>
-          <p class="mt-1 text-sm text-ink-600">${C.escape(supplier?.name || '—')} · ${C.escape(project.alias)}</p>
+      const block = (title, body) => `<div class="pt-4"><h3 class="text-[13px] font-semibold">${title}</h3>${body}</div>`;
+      return `<details class="group mt-3 rounded-xl bg-ink-50">
+        <summary class="flex items-center gap-2 px-3 min-h-11 text-[13px] font-medium cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+          <iconify-icon icon="solar:alt-arrow-right-linear" class="text-ink-500 transition-transform group-open:rotate-90"></iconify-icon>
+          Ver detalle y sustento
+        </summary>
+        <div class="px-3 pb-4 border-t border-ink-100">
+          ${block(
+            'Detalle',
+            `<ul class="mt-1 divide-y divide-ink-100 text-[13px]">${o.lines
+              .map((l) => `<li class="flex justify-between gap-4 py-2"><span>${C.escape(l.product)}<span class="block text-[12px] text-ink-500">${l.qty} ${C.escape(l.unit)} × ${C.money(l.price)}</span><span class="block text-[12px] text-ink-500">PI ${C.escape(l.code)} ${C.escape(piName(l.code))}</span></span><span class="tabular-nums font-medium whitespace-nowrap">${C.money(l.qty * l.price)}</span></li>`)
+              .join('')}</ul>
+            <dl class="border-t border-ink-200 text-[13px]">${row('Subtotal', C.money(totals.subtotal))}${row('IGV', C.money(totals.igv))}${row('Total', C.money(totals.total))}</dl>`
+          )}
+          ${block('Cotizaciones', `${quoteList(o)}${o.justification ? `<p class="mt-2 text-[13px] text-ink-600"><b class="font-medium text-ink-900">Comentario:</b> ${C.escape(o.justification)}</p>` : ''}`)}
+          ${req ? block('Requerimiento', `<dl class="divide-y divide-ink-100 text-[13px]">${row('Código', req.code)}${row('Solicitante', req.requester)}${row('Lo necesita para', C.date(req.needBy))}</dl>`) : ''}
+          ${block('Condiciones', `<dl class="divide-y divide-ink-100 text-[13px]">${row('Documento del proveedor', supplier?.doc)}${row('Forma de pago', o.payment)}${row('Comprobante', o.receipt)}${row('Entrega', C.date(o.deliveryDate))}${row('Lugar', o.deliveryPlace)}</dl>`)}
+          ${block(
+            'Ya la revisaron',
+            `<ul class="mt-1 space-y-1.5 text-[13px]">${C.approvalChecks(o)
+              .filter((c) => c.ev && c.ev.stage !== 'Socio')
+              .map((c) => `<li>${c.label}: <b class="font-medium">${C.escape(c.ev.user)}</b> · ${C.dateTime(c.ev.at)}${c.ev.comment ? `<span class="block text-ink-500">${C.escape(c.ev.comment)}</span>` : ''}</li>`)
+              .join('')}</ul>`
+          )}
         </div>
-        ${req ? card('Para qué se necesita', `<p class="mt-2 text-sm">${C.escape(req.reason || req.summary)}</p><dl class="mt-2 divide-y divide-ink-100 text-[13px]">${row('Requerimiento', req.code)}${row('Solicitante', req.requester)}${row('Lo necesita para', C.date(req.needBy))}</dl>`) : ''}
-        ${card(
-          'Detalle',
-          `<ul class="mt-2 divide-y divide-ink-100 text-sm">${o.lines
-            .map((l) => `<li class="flex justify-between gap-4 py-2.5"><span>${C.escape(l.product)}<span class="block text-[12px] text-ink-500">${l.qty} ${C.escape(l.unit)} × ${C.money(l.price)}</span><span class="block text-[12px] text-ink-500">PI ${C.escape(l.code)} ${C.escape(piName(l.code))}</span></span><span class="tabular-nums font-medium whitespace-nowrap">${C.money(l.qty * l.price)}</span></li>`)
-            .join('')}</ul>
-          <dl class="border-t border-ink-200 pt-2 text-[13px]">${row('Subtotal', C.money(totals.subtotal))}${row('IGV', C.money(totals.igv))}${row('Total', C.money(totals.total))}</dl>`
-        )}
-        ${card('Sustento', `${quoteList(o)}<p class="mt-3 text-[13px] text-ink-600 rounded-xl bg-ink-50 p-3"><b class="font-medium text-ink-900">Por qué se eligió:</b> ${C.escape(o.justification || 'No se registró un motivo.')}</p>`)}
-        ${card('Condiciones', `<dl class="mt-2 divide-y divide-ink-100 text-[13px]">${row('Documento del proveedor', supplier?.doc)}${row('Forma de pago', o.payment)}${row('Comprobante', o.receipt)}${row('Entrega', C.date(o.deliveryDate))}${row('Lugar', o.deliveryPlace)}</dl>`)}
-        ${card(
-          'Ya la revisaron',
-          `<ul class="mt-2 space-y-2 text-[13px]">${C.approvalChecks(o)
-            .filter((c) => c.ev && c.ev.stage !== 'Socio')
-            .map((c) => `<li>${c.label}: <b class="font-medium">${C.escape(c.ev.user)}</b> · ${C.dateTime(c.ev.at)}${c.ev.comment ? `<span class="block text-ink-500">${C.escape(c.ev.comment)}</span>` : ''}</li>`)
-            .join('')}</ul>`
-        )}
-        <div id="decision">${decisionBox(o)}</div>`;
+      </details>`;
     }
 
-    // The open order is in the URL hash, so the phone's back button returns to the list.
-    const current = (batch) => batch && C.batchOrders(batch).find((o) => o.code === location.hash.slice(1));
+    function decision(o) {
+      if (!isPending(o)) {
+        const ev = decisionOf(o);
+        const no = o.status === 'Rechazada';
+        return `<p class="mt-3 text-[13px] font-medium flex items-center gap-1.5 ${no ? 'text-rose-700' : 'text-emerald-700'}"><iconify-icon icon="${no ? 'solar:close-circle-bold' : 'solar:check-circle-bold'}" class="text-lg"></iconify-icon>${ev.action} el ${C.dateTime(ev.at)}</p>${ev.comment ? `<p class="text-[13px] text-ink-600">${C.escape(ev.comment)}</p>` : ''}`;
+      }
+      if (asking?.code !== o.code)
+        return `<div class="mt-3 grid grid-cols-2 gap-2">
+          <button data-ask="reject" class="h-11 rounded-xl bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 text-sm font-medium">Rechazar</button>
+          <button data-ask="approve" class="h-11 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium">Aprobar</button>
+        </div>`;
+      const yes = asking.approve;
+      return `<div class="mt-3">
+        ${yes ? '' : `<label class="label" for="comment">Motivo del rechazo (opcional)</label><textarea id="comment" rows="2" class="field resize-none mb-2"></textarea>`}
+        <p class="text-[12px] text-ink-500">La decisión es definitiva.</p>
+        <div class="mt-2 grid grid-cols-2 gap-2">
+          <button data-back class="h-11 rounded-xl bg-white border border-ink-200 hover:border-ink-300 text-sm font-medium">Volver</button>
+          <button data-confirm class="h-11 rounded-xl text-white text-sm font-medium ${yes ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'}">Sí, ${yes ? 'aprobar' : 'rechazar'}</button>
+        </div>
+      </div>`;
+    }
+
+    function orderCard(o) {
+      const req = C.requestByCode(o.reqCode);
+      const [hint, tone] = quoteHint(o);
+      return `<section class="card p-4" data-order="${o.code}">
+        <div class="flex justify-between gap-4">
+          <div class="min-w-0"><h2 class="font-mono text-[14px] font-semibold">${o.code}</h2>
+            <p class="text-[13px]">${C.escape(supplierName(o.supplierId))}</p>
+            <p class="text-[12px] text-ink-500">${C.escape(C.findProject(o.projectId).alias)}</p></div>
+          <p class="text-lg font-semibold tabular-nums whitespace-nowrap">${total(o)}</p>
+        </div>
+        ${req ? `<p class="mt-2 text-[13px] text-ink-600">${C.escape(req.reason || req.summary)}</p>` : ''}
+        <p class="mt-1 text-[12px] font-medium ${tone}">${hint}</p>
+        ${details(o)}
+        ${decision(o)}
+      </section>`;
+    }
+
+    // Approves everything still undecided. Anything he does not want is rejected on its card first.
+    function allBar(pending) {
+      if (pending.length < 2) return '';
+      return `<div class="sticky bottom-3"><div class="card !rounded-2xl p-4 shadow-lift">${
+        asking?.all
+          ? `<p class="text-sm font-medium text-center">¿Aprobar las ${pending.length} órdenes por ${sum(pending)}?</p>
+             <p class="text-[12px] text-ink-500 text-center">La decisión es definitiva.</p>
+             <div class="mt-3 grid grid-cols-2 gap-2"><button data-back class="h-12 rounded-xl bg-white border border-ink-200 hover:border-ink-300 font-medium">Volver</button><button data-confirm class="h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium">Sí, aprobar todas</button></div>`
+          : `<button data-ask="all" class="w-full h-12 rounded-xl bg-ink-900 hover:bg-ink-800 text-white font-medium">Aprobar las ${pending.length} · ${sum(pending)}</button>`
+      }</div></div>`;
+    }
 
     function render() {
       const batch = C.batchByToken(token);
       if (!batch) return ($('content').innerHTML = message('solar:link-broken-bold', 'text-ink-400', 'Este link no es válido', 'Puede que haya sido reemplazado por uno más reciente. Pide a Condial el link vigente.'));
       // An expired link shows nothing, even when every order was decided.
       if (Date.now() >= new Date(batch.expiresAt).getTime()) return ($('content').innerHTML = message('solar:clock-circle-bold', 'text-amber-500', 'Este link venció', 'Si te falta decidir alguna orden, pide a Condial que te envíe uno nuevo.'));
-      const order = current(batch);
-      order ? renderOrder(order) : renderList(batch);
+      const orders = C.batchOrders(batch);
+      const pending = orders.filter(isPending);
+      const opened = [...document.querySelectorAll('[data-order] details[open]')].map((d) => d.closest('[data-order]').dataset.order);
+      $('content').innerHTML = `
+        ${
+          pending.length
+            ? `<div>
+                <p class="text-sm text-ink-500">Hola, ${C.escape(C.partner.name)}.</p>
+                <h1 class="mt-1 text-2xl font-semibold tracking-tight">${pending.length === 1 ? '1 orden espera' : `${pending.length} órdenes esperan`} tu aprobación</h1>
+                <p class="mt-1 text-sm text-ink-500">El link vence el ${C.dateTime(batch.expiresAt)}</p>
+              </div>`
+            : message('solar:check-circle-bold', 'text-emerald-500', 'Listo, decidiste sobre todas las órdenes', 'Quedó registrado. No tienes que hacer nada más.')
+        }
+        ${orders.map(orderCard).join('')}
+        ${allBar(pending)}`;
+      opened.forEach((code) => $('content').querySelector(`[data-order="${code}"] details`)?.setAttribute('open', ''));
     }
 
-    function decide(approved, comment) {
-      // Re-read first: the order may have been decided, or the link replaced, in another tab.
+    function confirmDecision() {
+      const { all, code, approve, expected } = asking;
+      const comment = $('comment')?.value.trim() || '';
+      asking = null;
+      // Re-read first: an order may have been decided, or the link replaced, in another tab.
       C.restore();
-      choice = null;
       const batch = C.batchByToken(token);
-      const order = current(batch);
-      if (C.batchState(batch) !== 'active' || !order || !isPending(order)) {
-        C.toast('warning', 'Esta orden ya no se puede decidir desde aquí.');
+      const targets = C.batchState(batch) === 'active' ? C.batchPending(batch).filter((o) => expected.includes(o.code)) : [];
+      // Approving all covers exactly the orders and the total he was shown.
+      if (targets.length !== expected.length) {
+        C.toast('warning', 'Algo cambió mientras decidías. Revisa la lista y vuelve a intentarlo.');
         return render();
       }
-      order.status = approved ? 'Aprobada por socio' : 'Rechazada';
-      order.history.push({ stage: 'Socio', action: approved ? 'Aprobada' : 'Rechazada', user: C.partner.name, at: new Date().toISOString(), comment, via: `mediante link ${batch.code}` });
+      const approved = all || approve;
+      const at = new Date().toISOString();
+      targets.forEach((o) => {
+        o.status = approved ? 'Aprobada por socio' : 'Rechazada';
+        o.history.push({ stage: 'Socio', action: approved ? 'Aprobada' : 'Rechazada', user: C.partner.name, at, comment, via: `mediante link ${batch.code}` });
+      });
       C.persist();
-      C.toast('success', 'Tu decisión quedó registrada.', `${order.code} ${approved ? 'aprobada' : 'rechazada'}`);
-      location.hash = '';
+      C.toast('success', 'Tu decisión quedó registrada.', all ? `${targets.length} órdenes aprobadas` : `${code} ${approved ? 'aprobada' : 'rechazada'}`);
+      render();
+      if (!C.batchPending(batch).length) window.scrollTo(0, 0);
     }
 
-    window.addEventListener('hashchange', () => {
-      choice = null;
-      C.restore();
-      render();
-      window.scrollTo(0, 0);
-    });
     $('content').addEventListener('click', (e) => {
       const button = e.target.closest('button');
       if (!button) return;
       const { dataset } = button;
       if ('file' in dataset) return C.toast('info', 'En la demo los archivos no se abren.', 'Cotización');
-      if ('confirm' in dataset) return decide(choice === 'approve', $('comment').value.trim());
-      choice = dataset.choose || null;
-      $('decision').innerHTML = decisionBox(current(C.batchByToken(token)));
-      if (choice) $('comment').focus();
+      if ('confirm' in dataset) return confirmDecision();
+      const code = button.closest('[data-order]')?.dataset.order;
+      const pending = C.batchPending(C.batchByToken(token)).map((o) => o.code);
+      asking = 'back' in dataset ? null : dataset.ask === 'all' ? { all: true, expected: pending } : { code, approve: dataset.ask === 'approve', expected: [code] };
+      render();
+      // Rendering replaces the buttons: keep the keyboard focus in the same place.
+      const scope = code ? $('content').querySelector(`[data-order="${code}"]`) : $('content').querySelector('.sticky');
+      (scope?.querySelector('#comment') || scope?.querySelector('[data-confirm]') || scope?.querySelector('[data-ask]'))?.focus({ preventScroll: true });
     });
 
     render();

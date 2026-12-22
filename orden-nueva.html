@@ -403,23 +403,14 @@
       const cheap = cheapestIndex();
       const note = $('quote-note');
       if (!state.quotes.length) return (note.innerHTML = '');
-      if (state.quotes.length === 1) {
-        note.innerHTML = '<p class="text-[12px] text-ink-500 flex items-center gap-1.5"><iconify-icon icon="solar:info-circle-linear"></iconify-icon>Una sola cotización. El mínimo exigido aún no está definido por Condial, así que no bloquea.</p>';
-        return;
-      }
-      if (state.selected != null && cheap != null && state.selected !== cheap) {
-        const diff = quoteTotal(state.quotes[state.selected]) - quoteTotal(state.quotes[cheap]);
-        note.innerHTML = `
-          <div class="rounded-2xl bg-amber-50 p-4">
-            <p class="text-[13px] text-amber-900 font-medium flex items-center gap-1.5"><iconify-icon icon="solar:danger-triangle-bold" class="text-amber-500"></iconify-icon>No es la más económica: cuesta ${C.money(diff)} más que ${C.escape(C.supplier(state.quotes[cheap].supplierId).name)}.</p>
-            <label class="label !mt-3" for="justification">Sustento de la selección</label>
-            <textarea id="justification" rows="2" class="field resize-none" placeholder="Ej.: mejor plazo de entrega, entrega en obra, garantía…">${C.escape(state.justification)}</textarea>
-          </div>`;
-        $('justification').addEventListener('input', (e) => {
-          state.justification = e.target.value;
-          update();
-        });
-      } else note.innerHTML = '';
+      const costly = state.quotes.length > 1 && state.selected != null && cheap != null && state.selected !== cheap;
+      const diff = costly ? quoteTotal(state.quotes[state.selected]) - quoteTotal(state.quotes[cheap]) : 0;
+      note.innerHTML = `
+        ${state.quotes.length === 1 ? '<p class="text-[12px] text-ink-500 flex items-center gap-1.5"><iconify-icon icon="solar:info-circle-linear"></iconify-icon>Una sola cotización. El mínimo exigido aún no está definido por Condial, así que no bloquea.</p>' : ''}
+        ${costly ? `<p class="rounded-2xl bg-amber-50 p-4 text-[13px] text-amber-900 font-medium flex items-center gap-1.5"><iconify-icon icon="solar:danger-triangle-bold" class="text-amber-500"></iconify-icon>No es la más económica: cuesta ${C.money(diff)} más que ${C.escape(C.supplier(state.quotes[cheap].supplierId).name)}.</p>` : ''}
+        <label class="label !mt-3" for="justification">Comentario sobre la elección (opcional)</label>
+        <textarea id="justification" rows="2" class="field resize-none" placeholder="Ej.: mejor plazo de entrega, entrega en obra, garantía… Lo verá el socio al aprobar.">${C.escape(state.justification)}</textarea>`;
+      $('justification').addEventListener('input', (e) => (state.justification = e.target.value));
     }
 
     $('quotes').addEventListener('input', (e) => {
@@ -520,8 +511,6 @@
       if (sup && $('o-payment').value === 'Transferencia' && !sup.accounts.length) errors.push('Pago por transferencia: el proveedor no tiene cuenta registrada');
       if (sup && sup.accounts.length && $('o-account').value !== '' && !sup.accounts[Number($('o-account').value)].cci) warnings.push('La cuenta elegida no tiene CCI');
       if (!$('o-date').value) warnings.push('Sin fecha de entrega');
-      const cheap = cheapestIndex();
-      if (state.quotes.length > 1 && state.selected != null && cheap != null && state.selected !== cheap && !state.justification.trim()) warnings.push('Falta el sustento de no elegir la más económica');
 
       // PI balance with real prices.
       const order = draftOrder('');
