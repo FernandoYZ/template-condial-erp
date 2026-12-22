@@ -83,7 +83,8 @@
     function matches(r) {
       if (filter === 'En proceso' && ['Pagado', 'Rechazado'].includes(r.stage)) return false;
       if (filter === 'Pagados' && r.stage !== 'Pagado') return false;
-      if (filter === 'Rechazados' && r.stage !== 'Rechazado') return false;
+      // A rejected order sends its items back to Logística, so the stage alone would miss it.
+      if (filter === 'Rechazados' && r.stage !== 'Rechazado' && !C.ordersOf(r.code).some((o) => o.status === 'Rechazada')) return false;
       const term = $('search').value.trim().toLowerCase();
       const p = C.findProject(r.projectId);
       return !term || `${r.code} ${r.summary} ${p?.alias}`.toLowerCase().includes(term);
