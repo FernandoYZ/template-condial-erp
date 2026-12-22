@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Formato · Condial ERP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Everything inside the sheet uses em, so fit() scales it with one font size. */
+    @page { size: A4 portrait; margin: 0; }
+    * { box-sizing: border-box; margin: 0; }
+    body { font-family: Inter, Arial, sans-serif; color: #18181b; background: #ececee; }
+    .bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 20px; background: #fff; border-bottom: 1px solid #e4e4e7; font-size: 14px; }
+    .bar a, .bar button { font: inherit; font-weight: 500; color: inherit; text-decoration: none; padding: 8px 14px; border: 1px solid #d4d4d8; border-radius: 10px; background: #fff; cursor: pointer; }
+    .bar [aria-current] { background: #f4f4f5; border-color: #71717a; }
+    .bar .primary { margin-left: auto; background: #f97316; border-color: #f97316; color: #fff; }
+    .bar p { flex-basis: 100%; color: #b45309; font-size: 13px; }
+    .stage { overflow-x: auto; padding: 24px; }
+    .sheet { width: 210mm; height: 296.5mm; margin: 0 auto; padding: 11mm 12mm; background: #fff; box-shadow: 0 4px 24px #0002; overflow: hidden; display: flex; flex-direction: column; gap: 1em; line-height: 1.35; }
+    .sheet > * { flex-shrink: 0; }
+    .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 2em; padding-bottom: .9em; border-bottom: .2em solid #f97316; }
+    .head b { font-size: 1.5em; }
+    .head h1 { font-size: 1.25em; text-align: right; }
+    .code { font-size: 1.5em; font-weight: 700; text-align: right; }
+    .muted { color: #52525b; }
+    .notice { border: .12em solid #b91c1c; color: #b91c1c; font-weight: 600; text-align: center; padding: .4em; }
+    .data { display: grid; grid-template-columns: 1fr 1fr; gap: .3em 2em; }
+    .data div { display: flex; gap: .6em; }
+    .data dt { color: #52525b; flex: 0 0 8.5em; }
+    .data dd { font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
+    .data .wide { grid-column: 1 / -1; }
+    .items { display: flex; gap: 1.2em; align-items: flex-start; }
+    table { flex: 1 1 0; width: 100%; border-collapse: collapse; }
+    th { background: #f4f4f5; font-weight: 600; text-align: left; }
+    th, td { border: 1px solid #d4d4d8; padding: .3em .5em; vertical-align: top; }
+    td:nth-child(2) { overflow-wrap: anywhere; }
+    .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .nw { white-space: nowrap; }
+    .totals { margin-left: auto; min-width: 20em; }
+    .totals div { display: flex; justify-content: space-between; padding: .15em .5em; }
+    .totals .big { font-size: 1.2em; font-weight: 700; border-top: .1em solid #18181b; }
+    .signs { margin-top: auto; display: flex; gap: 1.5em; }
+    .signs > div { flex: 1; text-align: center; }
+    .signs .line { height: 4.5em; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid #18181b; padding-bottom: .3em; }
+    .foot { font-size: .85em; color: #52525b; }
+    @media print {
+      body { background: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .bar { display: none; }
+      .stage { padding: 0; overflow: visible; }
+      .sheet { margin: 0; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="bar" id="bar" aria-label="Opciones de impresión"></nav>
+  <div class="stage"><main class="sheet" id="sheet"></main></div>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    const C = window.CONDIAL;
+    const $ = (id) => document.getElementById(id);
+    const e = C.escape;
+    const order = C.param('oc') ? C.orderByCode(C.param('oc')) : null;
+    const req = C.requestByCode(order ? order.reqCode : C.param('req'));
+    if (!req || (C.param('oc') && !order)) {
+      document.body.innerHTML = '<p style="padding:40px;text-align:center">Documento no encontrado. <a href="requerimientos.html">Volver a Requerimientos</a></p>';
+      throw new Error('document not found');
+    }
+    const project = C.findProject(req.projectId);
+    const COMPANY = { name: 'CONDIAL E.I.R.L.', ruc: '20491305542' };
+
+    const field = (label, value, wide) => `<div${wide ? ' class="wide"' : ''}><dt>${label}</dt><dd>${e(value || '—')}</dd></div>`;
+    const header = (title, code, date) => `<header class="head">
+        <div><b>${COMPANY.name}</b><p class="muted">RUC ${COMPANY.ruc}</p></div>
+        <div><h1>${title}</h1><p class="code">${e(code)}</p><p class="muted" style="text-align:right">Fecha: ${C.date(date)}</p></div>
+      </header>`;
+    const sign = (label, name, note) => `<div><div class="line">${e(name || '')}</div><b>${label}</b><p class="muted">${e(note || '')}</p></div>`;
+
+    // One table, or two side by side when there are too many items for one.
+    function itemTables(lines, columns) {
+      const size = Math.ceil(lines.length / columns);
+      return `<section class="items">${Array.from({ length: columns }, (_, c) => {
+        const rows = lines.slice(c * size, (c + 1) * size);
+        return `<table><thead><tr><th>N.º</th><th>Descripción</th><th>Código PI</th><th class="n">Cant.</th><th>Und.</th><th class="n">P. unit.</th><th class="n">Importe</th></tr></thead><tbody>${rows
+          .map((l, i) => `<tr><td class="n">${c * size + i + 1}</td><td>${e(l.product)}</td><td class="nw">${e(l.code)}</td><td class="n">${l.qty}</td><td>${e(l.unit)}</td><td class="n">${l.price ? C.money(l.price) : '—'}</td><td class="n">${l.price ? C.money(l.qty * l.price) : '—'}</td></tr>`)
+          .join('')}</tbody></table>`;
+      }).join('')}</section>`;
+    }
+
+    function requestSheet(columns) {
+      const lines = (req.lines || []).map((l) => ({ ...l, price: l.estPrice }));
+      const orders = C.ordersOf(req.code).map((o) => `${o.code} (${o.status})`).join(', ');
+      return `${header('REQUERIMIENTO', req.code, req.date)}
+        <dl class="data">
+          ${field('Obra', `${project.code} · ${project.name}`, true)}
+          ${field('Solicitante', req.requester)}${field('Tipo', req.type)}
+          ${field('Lo necesita para', C.date(req.needBy))}${field('Recibe en obra', req.receiver)}
+          ${field('Para qué', req.reason || req.summary, true)}
+          ${field('Órdenes', orders || 'Sin orden', true)}
+        </dl>
+        ${itemTables(lines, columns)}
+        <div class="totals"><div class="big"><span>Total estimado</span><span>${C.money(C.requestAmount(req))}</span></div></div>
+        <section class="signs">${sign('Solicitante', '', req.requester)}${sign('Logística', '', 'Recibido')}</section>`;
+    }
+
+    function orderSheet(columns) {
+      const supplier = C.supplier(order.supplierId);
+      const account = supplier && order.accountIndex != null ? supplier.accounts[order.accountIndex] : null;
+      const totals = C.orderTotals(order);
+      const approved = C.isApprovedBySocio(order);
+      const notice = order.status === 'Rechazada' ? 'ORDEN RECHAZADA: NO VÁLIDA' : approved ? '' : 'PENDIENTE DE APROBACIÓN: TODAVÍA NO ES VÁLIDA PARA EL PROVEEDOR';
+      const title = order.type === 'Servicio' ? 'ORDEN DE SERVICIO' : order.code.startsWith('OC-') ? 'ORDEN DE COMPRA' : 'ORDEN';
+      return `${header(title, order.code, order.date)}
+        ${notice ? `<p class="notice">${notice}</p>` : ''}
+        <dl class="data">
+          ${field('Proveedor', supplier?.name, true)}
+          ${field('Documento', supplier?.doc)}${field('Cuenta', account ? `${account.bank} · ${account.currency} · ${account.number}` : '')}
+          ${field('CCI', account?.cci)}${field('Requerimiento', order.reqCode)}
+          ${field('Obra', `${project.code} · ${project.name}`, true)}
+          ${field('Forma de pago', order.payment)}${field('Comprobante', order.receipt)}
+          ${field('Fecha de entrega', C.date(order.deliveryDate))}${field('Atención', order.attention)}
+          ${field('Lugar de entrega', order.deliveryPlace, true)}
+          ${field('Referencia', order.reference, true)}
+        </dl>
+        ${itemTables(order.lines, columns)}
+        <div class="totals">
+          <div><span>Subtotal</span><span>${C.money(totals.subtotal)}</span></div>
+          <div><span>IGV</span><span>${C.money(totals.igv)}</span></div>
+          <div class="big"><span>Total</span><span>${C.money(totals.total)}</span></div>
+        </div>
+        <section class="signs">${C.approvalChecks(order)
+          .map((c) => sign(c.label.replace(/ (autorizó|validó|aprobó)$/, ''), c.ev?.user, c.ev ? `${c.ev.action} el ${new Date(c.ev.at).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short' })}` : 'Pendiente'))
+          .join('')}</section>
+        <p class="foot">Aprobaciones registradas en el sistema. No constituyen una firma digital certificada.</p>`;
+    }
+
+    // Largest font that keeps everything on one A4 page; below 7 pt, whichever of one or two columns reads better.
+    const BASE = 9.5;
+    function fit() {
+      const sheet = $('sheet');
+      const build = order ? orderSheet : requestSheet;
+      const tryColumns = (columns, min) => {
+        sheet.innerHTML = build(columns);
+        for (let size = BASE; size >= min; size -= 0.25) {
+          sheet.style.fontSize = size + 'pt';
+          if (sheet.scrollHeight <= sheet.clientHeight && sheet.scrollWidth <= sheet.clientWidth) return size;
+        }
+        return 0;
+      };
+      const one = tryColumns(1, 3);
+      if (one >= 7) return one;
+      const two = tryColumns(2, 3);
+      return two > one ? two : tryColumns(1, 3);
+    }
+
+    function renderBar(size) {
+      const link = (href, text, current) => `<a href="${href}" ${current ? 'aria-current="page"' : ''}>${text}</a>`;
+      $('bar').innerHTML = `
+        ${link(order ? `orden.html?oc=${order.code}` : `requerimiento-ver.html?req=${req.code}`, '← Volver')}
+        ${link(`imprimir.html?req=${req.code}`, `Requerimiento ${req.code}`, !order)}
+        ${C.ordersOf(req.code).map((o) => link(`imprimir.html?oc=${o.code}`, `Orden ${o.code}`, order === o)).join('')}
+        <button class="primary" onclick="window.print()">Imprimir o guardar en PDF</button>
+        ${size && size < 6 ? '<p>Tiene muchos ítems: para que entre en una página, la letra queda muy pequeña.</p>' : ''}
+        ${size ? '' : '<p>No entra completo en una página. No lo imprimas: faltaría información.</p>'}`;
+    }
+
+    // The file name of the PDF comes from the title.
+    document.title = order ? order.code : req.code;
+    const start = () => renderBar((window.fittedSize = fit()));
+    start();
+    document.fonts.ready.then(start);
+  </script>
+</body>
+</html>

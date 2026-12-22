@@ -27,9 +27,9 @@
         <p id="subtitle" class="mt-1 text-sm text-ink-500"></p>
       </div>
       <div class="flex items-center gap-2">
-        <button onclick="window.print()" class="h-9 px-3 rounded-xl bg-white border border-ink-200 hover:border-ink-300 text-sm font-medium flex items-center gap-1.5">
-          <iconify-icon icon="solar:printer-minimalistic-linear" class="text-base"></iconify-icon> Imprimir
-        </button>
+        <a id="print-link" class="h-9 px-3 rounded-xl bg-white border border-ink-200 hover:border-ink-300 text-sm font-medium flex items-center gap-1.5">
+          <iconify-icon icon="solar:printer-minimalistic-linear" class="text-base"></iconify-icon> Ver formato
+        </a>
       </div>
     </div>
 
@@ -306,9 +306,10 @@
     function render() {
       document.title = `${order.code} · Condial ERP`;
       $('title').textContent = order.code;
+      $('print-link').href = `imprimir.html?oc=${order.code}`;
       $('status').className = `text-[12px] font-medium px-2.5 py-1 rounded-full ${C.statusStyle(order.status)}`;
       $('status').textContent = order.status;
-      $('subtitle').innerHTML = `${order.type} · <a class="hover:text-brand-600" href="proyecto.html?id=${project.id}">${C.escape(project.alias)}</a> · requerimiento <span class="font-mono">${order.reqCode}</span>${req ? ` (${C.escape(req.requester)})` : ''}`;
+      $('subtitle').innerHTML = `${order.type} · <a class="hover:text-brand-600" href="proyecto.html?id=${project.id}">${C.escape(project.alias)}</a> · requerimiento <a href="requerimiento-ver.html?req=${order.reqCode}" class="font-mono hover:text-brand-600">${order.reqCode}</a>${req ? ` (${C.escape(req.requester)})` : ''}`;
 
       const locked = ORDER.indexOf(order.status) >= ORDER.indexOf('Aprobada por socio');
       const pay = C.paymentOf(order.code);

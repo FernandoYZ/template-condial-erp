@@ -19,6 +19,8 @@ Open `index.html` in a browser (internet connection required for the CDNs), or s
 | `proyecto.html?id=<id>` | Project technical sheet: amounts, intro, contract, consortium, team, documents |
 | `pi.html?id=<id>` | Internal Budget (PI) code tree with budget, committed and balance |
 | `requerimientos.html` | Requirements list with flow stage; highlights the one just sent |
+| `requerimiento-ver.html?req=<code>` | Requirement detail: data, items with PI code, how much of each item is already in orders, and the orders it generated |
+| `imprimir.html?req=<code>` or `?oc=<code>` | Printable A4 format of a requirement or an order. The font shrinks, and the items split into two columns, so it always fits on one page. Layout and signers are a proposal: Condial has not defined them |
 | `admin.html` | Admin only (gear icon): suppliers (RUC/DNI validation, duplicates, bank accounts, deactivate) and product catalog (variants, usual PI code, review of new products typed in requirements) |
 | `requerimiento.html[?id=<id>]` | New requirement: project → data → items (PI code combobox) → send. Sending is blocked while any PI code exceeds its balance |
 

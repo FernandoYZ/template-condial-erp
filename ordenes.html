@@ -132,7 +132,7 @@
             <div class="flex flex-wrap items-start gap-4">
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="font-mono text-[13px] font-medium">${r.code}</span>
+                  <a href="requerimiento-ver.html?req=${r.code}" class="font-mono text-[13px] font-medium hover:text-brand-600">${r.code}</a>
                   <span class="text-[11px] px-2 py-0.5 rounded-full bg-ink-100 text-ink-600">${r.type}</span>
                   ${partial.length ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-violet-50 text-violet-700">Parcial: ${partial.map((o) => o.code).join(', ')}</span>` : ''}
                   ${late ? '<span class="text-[11px] px-2 py-0.5 rounded-full bg-rose-50 text-rose-700">Fecha requerida vencida</span>' : ''}

@@ -46,6 +46,8 @@
               <th class="font-medium px-5 py-3">Solicitante</th>
               <th class="font-medium px-5 py-3 text-right">Estimado</th>
               <th class="font-medium px-5 py-3">Etapa</th>
+              <th class="font-medium px-5 py-3">Orden</th>
+              <th class="px-5 py-3"><span class="sr-only">Acciones</span></th>
             </tr>
           </thead>
           <tbody id="rows" class="divide-y divide-ink-100"></tbody>
@@ -66,16 +68,6 @@
     const requests = C.requests
       .map((r) => ({ ...r, stage: C.requestStage(r), items: r.lines ? r.lines.length : r.items, amount: r.lines ? C.requestAmount(r) : r.amount, isNew: r.code === created }))
       .sort((a, b) => b.date.localeCompare(a.date) || b.code.localeCompare(a.code));
-
-    const stageStyle = {
-      Registrado: 'bg-ink-100 text-ink-600',
-      'Logística': 'bg-sky-50 text-sky-700',
-      'Jefe de Obra': 'bg-violet-50 text-violet-700',
-      Socio: 'bg-brand-50 text-brand-700',
-      Finanzas: 'bg-amber-50 text-amber-700',
-      Pagado: 'bg-emerald-50 text-emerald-700',
-      Rechazado: 'bg-rose-50 text-rose-700',
-    };
 
     const filters = ['Todos', 'En proceso', 'Pagados', 'Rechazados'];
     let filter = 'Todos';
@@ -99,7 +91,7 @@
 
     function skeletonRows(n = 5) {
       return Array.from({ length: n }, () => `
-        <tr>${['w-20', 'w-32', 'w-56', 'w-24', 'w-20 ml-auto', 'w-20'].map((w) => `<td class="px-5 py-4">${C.sk('h-3.5 ' + w)}</td>`).join('')}</tr>`).join('');
+        <tr>${['w-20', 'w-32', 'w-56', 'w-24', 'w-20 ml-auto', 'w-20', 'w-24', 'w-14'].map((w) => `<td class="px-5 py-4">${C.sk('h-3.5 ' + w)}</td>`).join('')}</tr>`).join('');
     }
 
     function render() {
@@ -110,16 +102,22 @@
               const p = C.findProject(r.projectId);
               return `
           <tr class="fade-in ${r.isNew ? 'bg-brand-50/50' : 'hover:bg-ink-50/60'}">
-            <td class="px-5 py-3.5 font-mono text-[13px] font-medium">${r.code}${C.ordersOf(r.code).length ? `<p class="font-sans text-[11px] font-normal text-ink-500">${C.ordersOf(r.code).map((o) => `<a class="hover:text-brand-600" href="orden.html?oc=${o.code}">${o.code}</a>`).join(', ')}</p>` : ''}${r.isNew ? ' <span class="ml-1 font-sans text-[10px] px-1.5 py-0.5 rounded bg-brand-500 text-white">Nuevo</span>' : ''}</td>
+            <td class="px-5 py-3.5 font-mono text-[13px] font-medium whitespace-nowrap"><a href="requerimiento-ver.html?req=${r.code}" class="hover:text-brand-600">${r.code}</a>${r.isNew ? ' <span class="ml-1 font-sans text-[10px] px-1.5 py-0.5 rounded bg-brand-500 text-white">Nuevo</span>' : ''}</td>
             <td class="px-5 py-3.5"><a href="proyecto.html?id=${p.id}" class="hover:text-brand-600">${C.escape(p.alias)}</a><p class="text-[11px] text-ink-500">${C.date(r.date)}</p></td>
-            <td class="px-5 py-3.5"><p>${C.escape(r.summary)}</p><p class="text-[11px] text-ink-500">${r.type} · ${r.items} ${r.items === 1 ? 'ítem' : 'ítems'}</p></td>
-            <td class="px-5 py-3.5 text-ink-600">${C.escape(r.requester)}</td>
+            <td class="px-5 py-3.5"><a href="requerimiento-ver.html?req=${r.code}" class="hover:text-brand-600">${C.escape(r.summary)}</a><p class="text-[11px] text-ink-500">${r.type} · ${r.items} ${r.items === 1 ? 'ítem' : 'ítems'}</p></td>
+            <td class="px-5 py-3.5 text-ink-600 whitespace-nowrap">${C.escape(r.requester)}</td>
             <td class="px-5 py-3.5 text-right tabular-nums">${C.money(r.amount)}</td>
-            <td class="px-5 py-3.5"><span class="text-[11px] font-medium px-2 py-1 rounded-full ${stageStyle[r.stage]}">${r.stage}</span></td>
+            <td class="px-5 py-3.5"><span class="text-[11px] font-medium px-2 py-1 rounded-full whitespace-nowrap ${C.stageStyle(r.stage)}">${r.stage}</span></td>
+            <td class="px-5 py-3.5">${
+              C.ordersOf(r.code)
+                .map((o) => `<div class="flex items-center gap-2"><a href="orden.html?oc=${o.code}" title="Ver orden ${o.code}" class="block w-fit whitespace-nowrap py-0.5 group"><span class="font-mono text-[13px] font-medium text-brand-600 group-hover:underline">${o.code}</span><span class="block text-[11px] text-ink-500">${o.status}</span></a><a href="imprimir.html?oc=${o.code}" aria-label="Ver formato de la orden ${o.code}" title="Ver formato de la orden" class="grid place-items-center size-8 rounded-lg text-ink-500 hover:bg-ink-100"><iconify-icon icon="solar:printer-minimalistic-linear" class="text-base"></iconify-icon></a></div>`)
+                .join('') || '<span class="text-[12px] text-ink-400 whitespace-nowrap">Sin orden</span>'
+            }</td>
+            <td class="px-5 py-3.5 text-right whitespace-nowrap"><a href="requerimiento-ver.html?req=${r.code}" aria-label="Ver requerimiento ${r.code}" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-white border border-ink-200 hover:border-ink-300 text-[13px] font-medium"><iconify-icon icon="solar:eye-linear" class="text-base"></iconify-icon>Ver</a><a href="imprimir.html?req=${r.code}" aria-label="Ver formato del requerimiento ${r.code}" title="Ver formato del requerimiento" class="ml-1.5 inline-grid place-items-center size-9 align-middle rounded-lg bg-white border border-ink-200 hover:border-ink-300"><iconify-icon icon="solar:printer-minimalistic-linear" class="text-base"></iconify-icon></a></td>
           </tr>`;
             })
             .join('')
-        : '<tr><td colspan="6" class="px-5 py-14 text-center text-ink-500">No hay requerimientos con este filtro.</td></tr>';
+        : '<tr><td colspan="8" class="px-5 py-14 text-center text-ink-500">No hay requerimientos con este filtro.</td></tr>';
     }
 
     // Each filter change simulates a server round-trip (as HTMX would).

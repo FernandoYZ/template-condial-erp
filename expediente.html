@@ -120,7 +120,7 @@
       $('title').textContent = order.code;
       $('status').className = `text-[12px] font-medium px-2.5 py-1 rounded-full ${C.statusStyle(order.status)}`;
       $('status').textContent = order.status;
-      $('subtitle').innerHTML = `${order.type} · ${C.escape(project.alias)} · requerimiento <span class="font-mono">${order.reqCode}</span>`;
+      $('subtitle').innerHTML = `${order.type} · ${C.escape(project.alias)} · requerimiento <a href="requerimiento-ver.html?req=${order.reqCode}" class="font-mono hover:text-brand-600">${order.reqCode}</a>`;
       $('order-link').href = `orden.html?oc=${order.code}`;
 
       $('approvals').innerHTML = C.approvalChecks(order)

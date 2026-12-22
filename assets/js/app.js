@@ -204,6 +204,16 @@
       Pagada: 'bg-emerald-100 text-emerald-800',
     })[status] || 'bg-ink-100 text-ink-600';
 
+  C.stageStyle = (stage) =>
+    ({
+      'Logística': 'bg-sky-50 text-sky-700',
+      'Jefe de Obra': 'bg-violet-50 text-violet-700',
+      Socio: 'bg-brand-50 text-brand-700',
+      Finanzas: 'bg-amber-50 text-amber-700',
+      Pagado: 'bg-emerald-50 text-emerald-700',
+      Rechazado: 'bg-rose-50 text-rose-700',
+    })[stage] || 'bg-ink-100 text-ink-600';
+
   // ---------- Finance helpers ----------
   C.paymentOf = (orderCode) => C.payments.find((p) => p.orderCode === orderCode) || null;
   C.isApprovedBySocio = (o) => o.history.some((e) => e.stage === 'Socio' && e.action === 'Aprobada');
