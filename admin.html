@@ -135,10 +135,7 @@
     const $ = (id) => document.getElementById(id);
     C.renderTopbar('admin');
 
-    if (!C.user.isAdmin) {
-      document.querySelector('main').innerHTML = '<div class="card p-10 text-center text-ink-500">No tienes permisos de administrador.</div>';
-      throw new Error('not admin');
-    }
+    C.requirePermission('catalogo.gestionar');
 
     const BANKS = ['Banco de Crédito del Perú', 'BBVA', 'Interbank', 'Scotiabank Perú', 'Banco de la Nación', 'BanBif', 'Caja Trujillo', 'Caja Piura', 'Otro'];
     const piLeaves = C.piTemplate.filter((r) => r.budget != null);

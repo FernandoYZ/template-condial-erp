@@ -95,6 +95,46 @@
     return { budget, balance, committed, pct: budget ? Math.round((committed / budget) * 100) : 0 };
   };
 
+  // ---------- Roles and permissions ----------
+  // UI only: the backend must check the same permission on every operation.
+  C.can = (permission) => (C.roles[C.user.role] || []).includes(permission);
+  C.requirePermission = (permission) => {
+    if (C.can(permission)) return;
+    document.querySelector('main').innerHTML = `<div class="card p-10 text-center"><p class="font-medium">No tienes permiso para ver esta página</p><p class="mt-1 text-sm text-ink-500">Tu rol es ${C.escape(C.user.role)}.</p></div>`;
+    throw new Error('missing permission: ' + permission);
+  };
+  // Orders waiting for the current user.
+  C.myPending = () =>
+    C.orders.filter(
+      (o) =>
+        (C.can('orden.autorizar') && o.status === 'Pendiente de Logística') ||
+        (C.can('orden.validar') && o.status === 'Pendiente de Jefe/Gerente') ||
+        (C.can('pago.registrar') && o.status !== 'Pagada' && C.financeStatuses.includes(o.status))
+    ).length;
+
+  // ---------- Partner link: one order, one decision, with expiry ----------
+  // A new link replaces the previous one, which stops working.
+  C.createPartnerLink = (order) => {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const now = Date.now();
+    order.partnerLink = {
+      token: Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(''),
+      createdAt: new Date(now).toISOString(),
+      expiresAt: new Date(now + C.partner.linkDays * 86400000).toISOString(),
+      usedAt: null,
+    };
+  };
+  C.partnerLinkUrl = (order) => new URL(`aprobar.html?t=${order.partnerLink.token}`, location.href).href;
+  // 'invalid' | 'used' | 'expired' | 'active'
+  C.partnerLinkState = (order) => {
+    const link = order?.partnerLink;
+    if (!link) return 'invalid';
+    if (link.usedAt) return 'used';
+    if (order.status !== 'Pendiente del socio') return 'invalid';
+    return Date.now() >= new Date(link.expiresAt).getTime() ? 'expired' : 'active';
+  };
+  C.orderByPartnerToken = (token) => (token && C.orders.find((o) => o.partnerLink?.token === token)) || null;
+
   // ---------- Orders domain helpers ----------
   C.supplier = (id) => C.suppliers.find((x) => x.id === id) || null;
   C.requestByCode = (code) => C.requests.find((r) => r.code === code) || null;
@@ -239,7 +279,8 @@
       { key: 'requests', label: 'Requerimientos', href: 'requerimientos.html', icon: 'solar:clipboard-list-linear' },
       { key: 'orders', label: 'Órdenes', href: 'ordenes.html', icon: 'solar:document-text-linear' },
       { key: 'finance', label: 'Finanzas', href: 'finanzas.html', icon: 'solar:wallet-money-linear' },
-    ];
+    ].filter((l) => l.key !== 'finance' || C.can('finanzas.ver'));
+    const waiting = C.myPending();
     // Bottom tab bar (mobile): the five main sections; Administración stays in the header.
     const tabs = [
       ...links.filter((l) => !l.soon).map((l) => (l.key === 'requests' ? { ...l, short: 'Requerim.' } : l)),
@@ -274,7 +315,7 @@
             </nav>
             <div class="ml-auto flex items-center gap-2">
               ${
-                C.user.isAdmin
+                C.can('catalogo.gestionar')
                   ? `<a href="admin.html" class="grid place-items-center size-9 rounded-xl transition ${
                       active === 'admin' ? 'bg-ink-900 text-white' : 'text-ink-600 hover:bg-ink-900/[.04]'
                     }" aria-label="Administración" title="Administración: proveedores y productos" ${active === 'admin' ? 'aria-current="page"' : ''}>
@@ -282,15 +323,20 @@
                     </a>`
                   : ''
               }
-              <button class="relative grid place-items-center size-9 rounded-xl hover:bg-ink-900/[.04] text-ink-600" aria-label="Notificaciones" onclick="CONDIAL.toast('info', 'Tienes 2 órdenes esperando tu aprobación.', 'Notificaciones')">
+              <button class="relative grid place-items-center size-9 rounded-xl hover:bg-ink-900/[.04] text-ink-600" aria-label="Notificaciones" onclick="CONDIAL.toast('info', '${waiting ? `Tienes ${waiting} ${waiting === 1 ? 'orden' : 'órdenes'} por atender.` : 'No tienes órdenes por atender.'}', 'Notificaciones')">
                 <iconify-icon icon="solar:bell-linear" class="text-xl"></iconify-icon>
-                <span class="absolute top-2 right-2 size-2 rounded-full bg-brand-500 ring-2 ring-white"></span>
+                ${waiting ? '<span class="absolute top-2 right-2 size-2 rounded-full bg-brand-500 ring-2 ring-white"></span>' : ''}
               </button>
               <div class="flex items-center gap-2.5 pl-2 ml-1 border-l border-ink-200">
-                <span class="grid place-items-center size-9 rounded-full bg-brand-100 text-brand-800 text-xs font-semibold">${C.user.initials}</span>
+                <span class="relative flex items-center gap-2.5 rounded-xl focus-within:ring-2 focus-within:ring-brand-500" title="Solo para la demo: cambia de usuario para recorrer el flujo">
+                <span class="grid place-items-center size-9 rounded-full bg-brand-100 text-brand-800 text-xs font-semibold">${C.initials(C.user.name)}</span>
                 <span class="hidden lg:block leading-tight">
                   <span class="block text-sm font-medium">${C.escape(C.user.name)}</span>
-                  <span class="block text-[11px] text-ink-500">${C.escape(C.user.role)}</span>
+                  <span class="block text-[11px] text-ink-500">${C.escape(C.user.role)} <span class="px-1 rounded bg-ink-100">demo</span></span>
+                </span>
+                <select class="absolute inset-0 w-full opacity-0 cursor-pointer" aria-label="Cambiar de usuario (demo)" onchange="CONDIAL.switchUser(this.value)">
+                  ${C.users.map((u) => `<option value="${u.id}" ${u.id === C.user.id ? 'selected' : ''}>${C.escape(u.name)} · ${C.escape(u.role)}</option>`).join('')}
+                </select>
                 </span>
                 <a href="index.html" class="grid place-items-center size-9 rounded-xl hover:bg-ink-900/[.04] text-ink-500" aria-label="Cerrar sesión" title="Cerrar sesión">
                   <iconify-icon icon="solar:logout-2-linear" class="text-lg"></iconify-icon>

@@ -161,6 +161,7 @@
     const C = window.CONDIAL;
     const $ = (id) => document.getElementById(id);
     C.renderTopbar('orders');
+    C.requirePermission('orden.generar');
 
     const req = C.requestByCode(C.param('req'));
     if (!req || !req.lines) {
@@ -457,7 +458,7 @@
     $('o-type').value = req.type === 'Servicios' ? 'Servicio' : 'Compra de materiales e insumos';
     $('o-payment').innerHTML = C.paymentMethods.map((m) => `<option>${m}</option>`).join('');
     $('o-receipt').innerHTML = C.receiptTypes.map((r) => `<option>${r}</option>`).join('');
-    $('o-attention').innerHTML = C.users.map((u) => `<option ${C.norm(u.name).includes(C.norm(req.receiver).split(' ').slice(-1)[0] || '#') ? 'selected' : ''}>${u.name}</option>`).join('');
+    $('o-attention').innerHTML = [...C.siteContacts, ...C.users.map((u) => u.name)].map((name) => `<option ${C.norm(name).includes(C.norm(req.receiver).split(' ').slice(-1)[0] || '#') ? 'selected' : ''}>${name}</option>`).join('');
     $('o-place').value = `Almacén de obra – ${project.location}`;
     $('o-date').value = req.needBy || '';
 
@@ -596,7 +597,7 @@
       if (status === 'En preparación' && !included().length) return C.toast('warning', 'Incluye al menos un ítem.');
       const order = v.order;
       order.status = status;
-      order.history.push({ stage: 'Logística', action: status === 'En preparación' ? 'Guardada en preparación' : 'Orden generada', user: C.users[1].name, at: new Date().toISOString(), comment: '' });
+      order.history.push({ stage: 'Logística', action: status === 'En preparación' ? 'Guardada en preparación' : 'Orden generada', user: C.user.name, at: new Date().toISOString(), comment: '' });
       C.orders.push(order);
       C.persist();
       C.toast('success', status === 'En preparación' ? `${order.code} quedó en preparación.` : `${order.code} quedó pendiente de autorización de Logística.`, status === 'En preparación' ? 'Guardada' : 'Orden generada');

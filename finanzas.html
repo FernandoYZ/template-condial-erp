@@ -53,6 +53,7 @@
     const C = window.CONDIAL;
     const $ = (id) => document.getElementById(id);
     C.renderTopbar('finance');
+    C.requirePermission('finanzas.ver');
 
     // Only orders with every approval reach Finanzas (doc 05 §2).
     const inFinance = () => C.orders.filter((o) => C.financeStatuses.includes(o.status) && C.isApprovedBySocio(o));

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="robots" content="noindex" />
+  <title>Aprobación de orden · Condial</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <script src="https://code.iconify.design/iconify-icon/2.1.0/iconify-icon.min.js"></script>
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body class="min-h-screen font-sans">
+  <div class="app-backdrop"></div>
+  <!-- Partner page: no navigation and no access to the rest of the system. -->
+  <main class="mx-auto max-w-[640px] px-5 py-8 space-y-5">
+    <div class="flex items-center gap-2.5">
+      <span class="grid place-items-center size-9 rounded-xl bg-ink-900 text-white font-semibold">C</span>
+      <span class="text-[15px] font-semibold tracking-tight">Condial</span>
+    </div>
+    <div id="content" class="space-y-5"></div>
+  </main>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script>
+    const C = window.CONDIAL;
+    const $ = (id) => document.getElementById(id);
+    const token = C.param('t');
+    const DECISIONS = {
+      approve: { to: 'Aprobada por socio', action: 'Aprobada', confirm: 'Sí, aprobar', label: 'Comentario (opcional)' },
+      reject: { to: 'Rechazada', action: 'Rechazada', confirm: 'Sí, rechazar', label: 'Motivo del rechazo (opcional)' },
+    };
+
+    const message = (icon, color, title, text) =>
+      `<section class="card p-10 text-center"><iconify-icon icon="${icon}" class="text-5xl ${color}"></iconify-icon>
+        <h1 class="mt-3 text-lg font-semibold tracking-tight">${C.escape(title)}</h1><p class="mt-1 text-sm text-ink-500">${C.escape(text)}</p></section>`;
+
+    function renderDecided(order) {
+      const ev = [...order.history].reverse().find((e) => e.stage === 'Socio');
+      const ok = ev.action === 'Aprobada';
+      $('content').innerHTML = message(
+        ok ? 'solar:check-circle-bold' : 'solar:close-circle-bold',
+        ok ? 'text-emerald-500' : 'text-rose-500',
+        `Orden ${order.code} ${ok ? 'aprobada' : 'rechazada'}`,
+        `Tu decisión quedó registrada el ${C.dateTime(ev.at)}. Este link ya no se puede volver a usar.`
+      );
+    }
+
+    function render() {
+      const order = C.orderByPartnerToken(token);
+      const state = C.partnerLinkState(order);
+      if (state === 'used') return renderDecided(order);
+      if (state === 'expired') return ($('content').innerHTML = message('solar:clock-circle-bold', 'text-amber-500', 'Este link venció', 'Pide a Condial que te envíe uno nuevo.'));
+      if (state !== 'active') return ($('content').innerHTML = message('solar:link-broken-bold', 'text-ink-400', 'Este link no es válido', 'Puede que haya sido reemplazado por uno más reciente. Pide a Condial el link vigente.'));
+
+      const project = C.findProject(order.projectId);
+      const req = C.requestByCode(order.reqCode);
+      const totals = C.orderTotals(order);
+      const row = (k, v) => `<div class="flex justify-between gap-4 py-2"><dt class="text-ink-500 shrink-0">${k}</dt><dd class="font-medium text-right">${C.escape(v)}</dd></div>`;
+      $('content').innerHTML = `
+        <div>
+          <p class="text-sm text-ink-500">Hola, ${C.escape(C.partner.name)}. Esta orden espera tu decisión.</p>
+          <h1 class="mt-1 text-[26px] font-semibold tracking-tight font-mono">${C.escape(order.code)}</h1>
+        </div>
+        <section class="card p-6">
+          <p class="text-[13px] text-ink-500">Total con impuestos</p>
+          <p class="text-3xl font-semibold tracking-tight tabular-nums">${C.money(totals.total)}</p>
+          <dl class="mt-3 divide-y divide-ink-100 text-sm">
+            ${row('Obra', project.alias)}
+            ${row('Proveedor', C.supplier(order.supplierId)?.name || '—')}
+            ${row('Tipo', order.type)}
+            ${row('Forma de pago', order.payment)}
+            ${row('Entrega', C.date(order.deliveryDate))}
+            ${req ? row('Para qué', req.reason || req.summary) : ''}
+          </dl>
+        </section>
+        <section class="card p-6">
+          <h2 class="text-base font-semibold tracking-tight">Detalle</h2>
+          <ul class="mt-2 divide-y divide-ink-100 text-sm">
+            ${order.lines.map((l) => `<li class="flex justify-between gap-4 py-2.5"><span>${C.escape(l.product)}<span class="block text-[12px] text-ink-500">${l.qty} ${C.escape(l.unit)} × ${C.money(l.price)}</span></span><span class="tabular-nums font-medium">${C.money(l.qty * l.price)}</span></li>`).join('')}
+          </ul>
+        </section>
+        <section class="card p-6">
+          <h2 class="text-base font-semibold tracking-tight">Cotizaciones</h2>
+          <ul class="mt-2 space-y-2 text-[13px]">
+            ${
+              order.quotes
+                .map((q, i) => {
+                  const sum = order.lines.reduce((s, l) => s + l.qty * (Number(q.prices[l.lineId]) || 0), 0);
+                  return `<li class="flex justify-between gap-4 rounded-xl border px-3 py-2.5 ${i === order.selectedQuote ? 'border-brand-200 bg-brand-50/60' : 'border-ink-100'}"><span>${C.escape(C.supplier(q.supplierId)?.name || '—')}${i === order.selectedQuote ? ' <b class="font-medium text-brand-700">(elegida)</b>' : ''}</span><span class="tabular-nums font-medium">${C.money(sum)}</span></li>`;
+                })
+                .join('') || '<li class="text-ink-500">Sin cotizaciones registradas.</li>'
+            }
+          </ul>
+          ${order.justification ? `<p class="mt-3 text-[12px] text-ink-600 rounded-xl bg-ink-50 p-3"><b class="font-medium">Por qué se eligió:</b> ${C.escape(order.justification)}</p>` : ''}
+        </section>
+        <section class="card p-6">
+          <h2 class="text-base font-semibold tracking-tight">Ya la revisaron</h2>
+          <ul class="mt-2 space-y-1.5 text-[13px]">
+            ${C.approvalChecks(order).filter((c) => c.ev).map((c) => `<li class="flex items-start gap-2"><iconify-icon icon="solar:check-circle-bold" class="mt-0.5 text-emerald-500"></iconify-icon><span>${c.label}: ${C.escape(c.ev.user)} · ${C.dateTime(c.ev.at)}${c.ev.comment ? `<span class="block text-ink-500">${C.escape(c.ev.comment)}</span>` : ''}</span></li>`).join('')}
+          </ul>
+        </section>
+        <section class="card p-6" id="decision">
+          <div id="buttons" class="grid grid-cols-2 gap-3">
+            <button data-decision="reject" class="h-12 rounded-xl bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 font-medium">Rechazar</button>
+            <button data-decision="approve" class="h-12 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-medium">Aprobar</button>
+          </div>
+          <div id="confirm" class="hidden"></div>
+          <p class="mt-3 text-[12px] text-ink-500 text-center">La decisión es definitiva. El link vence el ${C.dateTime(order.partnerLink.expiresAt)}</p>
+        </section>`;
+    }
+
+    function decide(id, comment) {
+      // Re-read first: the order may have been decided, or the link replaced, in another tab.
+      C.restore();
+      const order = C.orderByPartnerToken(token);
+      if (C.partnerLinkState(order) !== 'active') return render();
+      const d = DECISIONS[id];
+      const at = new Date().toISOString();
+      order.status = d.to;
+      order.partnerLink.usedAt = at;
+      order.history.push({ stage: 'Socio', action: d.action, user: C.partner.name, at, comment, via: 'mediante link' });
+      C.persist();
+      render();
+      window.scrollTo(0, 0);
+    }
+
+    $('content').addEventListener('click', (e) => {
+      const choice = e.target.closest('[data-decision]');
+      if (choice) {
+        const d = DECISIONS[choice.dataset.decision];
+        $('buttons').classList.add('hidden');
+        $('confirm').classList.remove('hidden');
+        $('confirm').innerHTML = `
+          <label class="label" for="comment">${d.label}</label>
+          <textarea id="comment" rows="3" class="field resize-none"></textarea>
+          <div class="mt-3 grid grid-cols-2 gap-3">
+            <button data-back class="h-12 rounded-xl bg-white border border-ink-200 hover:border-ink-300 font-medium">Volver</button>
+            <button data-confirm="${choice.dataset.decision}" class="h-12 rounded-xl text-white font-medium ${choice.dataset.decision === 'approve' ? 'bg-brand-500 hover:bg-brand-600' : 'bg-rose-600 hover:bg-rose-700'}">${d.confirm}</button>
+          </div>`;
+        return $('comment').focus();
+      }
+      if (e.target.closest('[data-back]')) {
+        $('confirm').classList.add('hidden');
+        return $('buttons').classList.remove('hidden');
+      }
+      const ok = e.target.closest('[data-confirm]');
+      if (ok) decide(ok.dataset.confirm, $('comment').value.trim());
+    });
+
+    render();
+  </script>
+</body>
+</html>

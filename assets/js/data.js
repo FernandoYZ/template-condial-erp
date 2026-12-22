@@ -5,13 +5,6 @@
 
 window.CONDIAL = window.CONDIAL || {};
 
-CONDIAL.user = {
-  name: 'Annie Galindo',
-  role: 'Gerencia de Obras',
-  initials: 'AG',
-  isAdmin: true,
-};
-
 CONDIAL.kpis = {
   activeProjects: 6,
   pendingRequests: 14,
@@ -497,16 +490,49 @@ CONDIAL.pendingProducts = [
   { id: 'np-3', name: 'Cinta de señalización amarilla', unit: 'und', requestedBy: 'A. Galindo', request: 'REQ-0309', projectId: 5, date: '2026-12-15' },
 ];
 
-// Users that act in the flow (atención, approvals). Replaces legacy free text.
+// Permissions authorize actions, not just screens. Every user can create requirements.
+CONDIAL.roles = {
+  Administrador: ['catalogo.gestionar', 'finanzas.ver'],
+  'Logística': ['orden.generar', 'orden.autorizar', 'orden.enviar_link_socio'],
+  'Jefe/Gerente de Obra': ['orden.validar', 'orden.enviar_link_socio'],
+  Finanzas: ['finanzas.ver', 'pago.registrar'],
+  Solicitante: [],
+};
+
+// System users: roles proposed from their legacy cargo, to be confirmed by Condial.
 CONDIAL.users = [
-  { id: 1, name: 'Annie Galindo', role: 'Gerencia de Obras' },
-  { id: 2, name: 'Alex Manco', role: 'Logística' },
-  { id: 3, name: 'Rosario Reynoso', role: 'Logística' },
-  { id: 4, name: 'Juan Velásquez', role: 'Jefe de Obra' },
-  { id: 5, name: 'Juan Aiquipa', role: 'Residente' },
-  { id: 6, name: 'Fanny Aldazabal', role: 'Socio' },
-  { id: 7, name: 'Carlo Chávez', role: 'Finanzas' },
+  { id: 1, name: 'Annie Galindo', role: 'Jefe/Gerente de Obra' },
+  { id: 2, name: 'Alex Manco', role: 'Jefe/Gerente de Obra' },
+  { id: 3, name: 'Jackeline Huari', role: 'Logística' },
+  { id: 4, name: 'María Pauyac', role: 'Finanzas' },
+  { id: 5, name: 'Rosario Reynoso', role: 'Solicitante' },
+  { id: 6, name: 'Miguel Vasquez', role: 'Administrador' },
+  { id: 7, name: 'José Luis Benavides', role: 'Administrador' },
 ];
+// The partner is not a system user: he decides each order through a personal link.
+CONDIAL.partner = { name: 'Pablito De Los Backyardigans', linkDays: 7 };
+// People who receive orders on site but are not active system users.
+CONDIAL.siteContacts = ['Juan Velásquez', 'Juan Aiquipa'];
+
+// Current user (demo): switched from the top bar.
+(function () {
+  const KEY = 'condial.demo.user';
+  let id = 1;
+  try {
+    id = Number(localStorage.getItem(KEY)) || 1;
+  } catch (e) {
+    /* storage unavailable: first user */
+  }
+  CONDIAL.user = CONDIAL.users.find((u) => u.id === id) || CONDIAL.users[0];
+  CONDIAL.switchUser = (next) => {
+    try {
+      localStorage.setItem(KEY, String(next));
+    } catch (e) {
+      /* ignore */
+    }
+    location.reload();
+  };
+})();
 
 // Order catalogs (legacy oc.tipo_oc and oc.comprobante_entregara values).
 CONDIAL.orderTypes = [
@@ -546,7 +572,7 @@ CONDIAL.orders = [
     ],
     selectedQuote: 0, justification: '',
     status: 'Pendiente de Logística',
-    history: [orderEvent('Logística', 'Orden generada', 'Alex Manco', '2026-12-09T10:24:00')],
+    history: [orderEvent('Logística', 'Orden generada', 'Jackeline Huari', '2026-12-09T10:24:00')],
   },
   {
     code: 'OS-0118-26', type: 'Servicio', reqCode: 'REQ-0310', projectId: 3, date: '2026-12-16',
@@ -556,9 +582,9 @@ CONDIAL.orders = [
     selectedQuote: 0, justification: 'Único proveedor con equipo disponible en la zona.',
     status: 'Pendiente del socio',
     history: [
-      orderEvent('Logística', 'Orden generada', 'Rosario Reynoso', '2026-12-16T09:10:00'),
-      orderEvent('Logística', 'Autorizada', 'Alex Manco', '2026-12-16T11:42:00'),
-      orderEvent('Jefe/Gerente de Obra', 'Validada', 'Juan Velásquez', '2026-12-17T08:05:00', 'Urgente para no detener el frente.'),
+      orderEvent('Logística', 'Orden generada', 'Jackeline Huari', '2026-12-16T09:10:00'),
+      orderEvent('Logística', 'Autorizada', 'Jackeline Huari', '2026-12-16T11:42:00'),
+      orderEvent('Jefe/Gerente de Obra', 'Validada', 'Annie Galindo', '2026-12-17T08:05:00', 'Urgente para no detener el frente.'),
     ],
   },
   {
@@ -575,8 +601,8 @@ CONDIAL.orders = [
     selectedQuote: 0, justification: '',
     status: 'Pendiente de Jefe/Gerente',
     history: [
-      orderEvent('Logística', 'Orden generada', 'Alex Manco', '2026-12-15T15:30:00'),
-      orderEvent('Logística', 'Autorizada', 'Rosario Reynoso', '2026-12-15T17:02:00'),
+      orderEvent('Logística', 'Orden generada', 'Jackeline Huari', '2026-12-15T15:30:00'),
+      orderEvent('Logística', 'Autorizada', 'Jackeline Huari', '2026-12-15T17:02:00'),
     ],
   },
   {
@@ -590,10 +616,10 @@ CONDIAL.orders = [
     selectedQuote: 0, justification: '',
     status: 'Aprobada por socio',
     history: [
-      orderEvent('Logística', 'Orden generada', 'Alex Manco', '2026-12-13T09:00:00'),
-      orderEvent('Logística', 'Autorizada', 'Rosario Reynoso', '2026-12-13T10:15:00'),
+      orderEvent('Logística', 'Orden generada', 'Jackeline Huari', '2026-12-13T09:00:00'),
+      orderEvent('Logística', 'Autorizada', 'Jackeline Huari', '2026-12-13T10:15:00'),
       orderEvent('Jefe/Gerente de Obra', 'Validada', 'Annie Galindo', '2026-12-13T16:40:00'),
-      orderEvent('Socio', 'Aprobada', 'Fanny Aldazabal', '2026-12-14T08:12:00'),
+      orderEvent('Socio', 'Aprobada', 'Pablito De Los Backyardigans', '2026-12-14T08:12:00'),
     ],
   },
   {
@@ -604,10 +630,10 @@ CONDIAL.orders = [
     selectedQuote: 0, justification: '',
     status: 'Rechazada',
     history: [
-      orderEvent('Logística', 'Orden generada', 'Alex Manco', '2026-12-10T08:30:00'),
-      orderEvent('Logística', 'Autorizada', 'Alex Manco', '2026-12-10T09:05:00'),
+      orderEvent('Logística', 'Orden generada', 'Jackeline Huari', '2026-12-10T08:30:00'),
+      orderEvent('Logística', 'Autorizada', 'Jackeline Huari', '2026-12-10T09:05:00'),
       orderEvent('Jefe/Gerente de Obra', 'Validada', 'Annie Galindo', '2026-12-10T12:20:00'),
-      orderEvent('Socio', 'Rechazada', 'Fanny Aldazabal', '2026-12-11T07:45:00', 'El precio por m³ está sobre el mercado. Pedir al menos otra cotización.'),
+      orderEvent('Socio', 'Rechazada', 'Pablito De Los Backyardigans', '2026-12-11T07:45:00', 'El precio por m³ está sobre el mercado. Pedir al menos otra cotización.'),
     ],
   },
   {
@@ -618,13 +644,13 @@ CONDIAL.orders = [
     selectedQuote: 0, justification: '',
     status: 'Pagada',
     history: [
-      orderEvent('Logística', 'Orden generada', 'Rosario Reynoso', '2026-12-12T08:00:00'),
-      orderEvent('Logística', 'Autorizada', 'Alex Manco', '2026-12-12T08:40:00'),
+      orderEvent('Logística', 'Orden generada', 'Jackeline Huari', '2026-12-12T08:00:00'),
+      orderEvent('Logística', 'Autorizada', 'Jackeline Huari', '2026-12-12T08:40:00'),
       orderEvent('Jefe/Gerente de Obra', 'Validada', 'Annie Galindo', '2026-12-12T10:00:00'),
-      orderEvent('Socio', 'Aprobada', 'Fanny Aldazabal', '2026-12-12T13:30:00'),
-      orderEvent('Finanzas', 'Revisión iniciada', 'Carlo Chávez', '2026-12-14T09:00:00'),
-      orderEvent('Finanzas', 'Conforme para pago', 'Carlo Chávez', '2026-12-14T09:20:00', 'Recibo E001-118 conforme.'),
-      orderEvent('Finanzas', 'Pago registrado', 'Carlo Chávez', '2026-12-15T11:00:00', 'CPF-0002-26 · Op. 00482231'),
+      orderEvent('Socio', 'Aprobada', 'Pablito De Los Backyardigans', '2026-12-12T13:30:00'),
+      orderEvent('Finanzas', 'Revisión iniciada', 'María Pauyac', '2026-12-14T09:00:00'),
+      orderEvent('Finanzas', 'Conforme para pago', 'María Pauyac', '2026-12-14T09:20:00', 'Recibo E001-118 conforme.'),
+      orderEvent('Finanzas', 'Pago registrado', 'María Pauyac', '2026-12-15T11:00:00', 'CPF-0002-26 · Op. 00482231'),
     ],
     invoice: { type: 'Recibo por honorarios', number: 'E001-118', date: '2026-12-14', amount: 9800, file: 'rh-e001-118.pdf' },
   },
@@ -636,13 +662,13 @@ CONDIAL.orders = [
     selectedQuote: 0, justification: '',
     status: 'Pagada',
     history: [
-      orderEvent('Logística', 'Orden generada', 'Alex Manco', '2026-12-09T09:00:00'),
-      orderEvent('Logística', 'Autorizada', 'Rosario Reynoso', '2026-12-09T09:30:00'),
+      orderEvent('Logística', 'Orden generada', 'Jackeline Huari', '2026-12-09T09:00:00'),
+      orderEvent('Logística', 'Autorizada', 'Jackeline Huari', '2026-12-09T09:30:00'),
       orderEvent('Jefe/Gerente de Obra', 'Validada', 'Annie Galindo', '2026-12-09T11:10:00'),
-      orderEvent('Socio', 'Aprobada', 'Fanny Aldazabal', '2026-12-09T16:00:00'),
-      orderEvent('Finanzas', 'Revisión iniciada', 'Carlo Chávez', '2026-12-10T08:30:00'),
-      orderEvent('Finanzas', 'Conforme para pago', 'Carlo Chávez', '2026-12-10T08:45:00'),
-      orderEvent('Finanzas', 'Pago registrado', 'Carlo Chávez', '2026-12-10T12:15:00', 'CPF-0001-26 · Op. 00471988'),
+      orderEvent('Socio', 'Aprobada', 'Pablito De Los Backyardigans', '2026-12-09T16:00:00'),
+      orderEvent('Finanzas', 'Revisión iniciada', 'María Pauyac', '2026-12-10T08:30:00'),
+      orderEvent('Finanzas', 'Conforme para pago', 'María Pauyac', '2026-12-10T08:45:00'),
+      orderEvent('Finanzas', 'Pago registrado', 'María Pauyac', '2026-12-10T12:15:00', 'CPF-0001-26 · Op. 00471988'),
     ],
     invoice: { type: 'Factura', number: 'F001-00045102', date: '2026-12-10', amount: 15360, file: 'f001-45102.pdf' },
   },
@@ -654,10 +680,10 @@ CONDIAL.orders = [
     selectedQuote: 0, justification: '',
     status: 'Aprobada por socio',
     history: [
-      orderEvent('Logística', 'Orden generada', 'Rosario Reynoso', '2026-12-07T10:00:00'),
-      orderEvent('Logística', 'Autorizada', 'Alex Manco', '2026-12-07T10:40:00'),
-      orderEvent('Jefe/Gerente de Obra', 'Validada', 'Juan Velásquez', '2026-12-07T15:00:00'),
-      orderEvent('Socio', 'Aprobada', 'Fanny Aldazabal', '2026-12-08T09:30:00'),
+      orderEvent('Logística', 'Orden generada', 'Jackeline Huari', '2026-12-07T10:00:00'),
+      orderEvent('Logística', 'Autorizada', 'Jackeline Huari', '2026-12-07T10:40:00'),
+      orderEvent('Jefe/Gerente de Obra', 'Validada', 'Annie Galindo', '2026-12-07T15:00:00'),
+      orderEvent('Socio', 'Aprobada', 'Pablito De Los Backyardigans', '2026-12-08T09:30:00'),
     ],
   },
   {
@@ -671,12 +697,12 @@ CONDIAL.orders = [
     selectedQuote: 0, justification: '',
     status: 'Pendiente de pago',
     history: [
-      orderEvent('Logística', 'Orden generada', 'Alex Manco', '2026-12-05T09:00:00'),
-      orderEvent('Logística', 'Autorizada', 'Rosario Reynoso', '2026-12-05T09:50:00'),
+      orderEvent('Logística', 'Orden generada', 'Jackeline Huari', '2026-12-05T09:00:00'),
+      orderEvent('Logística', 'Autorizada', 'Jackeline Huari', '2026-12-05T09:50:00'),
       orderEvent('Jefe/Gerente de Obra', 'Validada', 'Annie Galindo', '2026-12-05T14:30:00'),
-      orderEvent('Socio', 'Aprobada', 'Fanny Aldazabal', '2026-12-06T08:00:00'),
-      orderEvent('Finanzas', 'Revisión iniciada', 'Carlo Chávez', '2026-12-10T09:00:00'),
-      orderEvent('Finanzas', 'Conforme para pago', 'Carlo Chávez', '2026-12-10T09:25:00', 'Factura conforme con la orden.'),
+      orderEvent('Socio', 'Aprobada', 'Pablito De Los Backyardigans', '2026-12-06T08:00:00'),
+      orderEvent('Finanzas', 'Revisión iniciada', 'María Pauyac', '2026-12-10T09:00:00'),
+      orderEvent('Finanzas', 'Conforme para pago', 'María Pauyac', '2026-12-10T09:25:00', 'Factura conforme con la orden.'),
     ],
     invoice: { type: 'Factura', number: 'F002-00008841', date: '2026-12-09', amount: 7940, file: 'f002-8841.pdf' },
   },
@@ -688,12 +714,12 @@ CONDIAL.orders = [
     selectedQuote: 0, justification: '',
     status: 'Observada por Finanzas',
     history: [
-      orderEvent('Logística', 'Orden generada', 'Rosario Reynoso', '2026-12-04T08:20:00'),
-      orderEvent('Logística', 'Autorizada', 'Alex Manco', '2026-12-04T08:45:00'),
-      orderEvent('Jefe/Gerente de Obra', 'Validada', 'Juan Velásquez', '2026-12-04T10:10:00'),
-      orderEvent('Socio', 'Aprobada', 'Fanny Aldazabal', '2026-12-04T17:30:00'),
-      orderEvent('Finanzas', 'Revisión iniciada', 'Carlo Chávez', '2026-12-09T10:00:00'),
-      orderEvent('Finanzas', 'Observada', 'Carlo Chávez', '2026-12-09T10:30:00', 'La factura está emitida a nombre del consorcio y no de Condial. Pedir al proveedor que la anule y emita una nueva.'),
+      orderEvent('Logística', 'Orden generada', 'Jackeline Huari', '2026-12-04T08:20:00'),
+      orderEvent('Logística', 'Autorizada', 'Jackeline Huari', '2026-12-04T08:45:00'),
+      orderEvent('Jefe/Gerente de Obra', 'Validada', 'Annie Galindo', '2026-12-04T10:10:00'),
+      orderEvent('Socio', 'Aprobada', 'Pablito De Los Backyardigans', '2026-12-04T17:30:00'),
+      orderEvent('Finanzas', 'Revisión iniciada', 'María Pauyac', '2026-12-09T10:00:00'),
+      orderEvent('Finanzas', 'Observada', 'María Pauyac', '2026-12-09T10:30:00', 'La factura está emitida a nombre del consorcio y no de Condial. Pedir al proveedor que la anule y emita una nueva.'),
     ],
     invoice: { type: 'Factura', number: 'F001-00120344', date: '2026-12-08', amount: 3420, file: 'f001-120344.pdf' },
   },
@@ -703,24 +729,28 @@ CONDIAL.orders = [
 CONDIAL.payments = [
   {
     code: 'CPF-0001-26', orderCode: 'OC-0330-26', date: '2026-12-10', total: 15360, deduction: { type: 'Ninguna', rate: 0, amount: 0, proof: '' }, net: 15360, paid: 15360,
-    method: 'Transferencia', operation: '00471988', commission: 0, voucher: 'voucher-00471988.pdf', notes: '', user: 'Carlo Chávez', at: '2026-12-10T12:15:00',
+    method: 'Transferencia', operation: '00471988', commission: 0, voucher: 'voucher-00471988.pdf', notes: '', user: 'María Pauyac', at: '2026-12-10T12:15:00',
   },
   {
     code: 'CPF-0002-26', orderCode: 'OS-0109-26', date: '2026-12-15', total: 9800, deduction: { type: 'Retención de renta (4.ª categoría)', rate: 8, amount: 784, proof: '' }, net: 9016, paid: 9016,
-    method: 'Transferencia', operation: '00482231', commission: 1, voucher: 'voucher-00482231.pdf', notes: 'Retención de 4.ª categoría declarada en el PDT del mes.', user: 'Carlo Chávez', at: '2026-12-15T11:00:00',
+    method: 'Transferencia', operation: '00482231', commission: 1, voucher: 'voucher-00482231.pdf', notes: 'Retención de 4.ª categoría declarada en el PDT del mes.', user: 'María Pauyac', at: '2026-12-15T11:00:00',
   },
 ];
 
 // Demo persistence: Administración writes here so other pages see the changes.
 (function () {
-  const KEY = 'condial.demo.v1';
+  const KEY = (CONDIAL.storageKey = 'condial.demo.v2');
   const KEYS = ['suppliers', 'products', 'pendingProducts', 'requests', 'orders', 'payments'];
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (saved) KEYS.forEach((k) => saved[k] && (CONDIAL[k] = saved[k]));
-  } catch (e) {
-    /* storage unavailable: keep defaults */
-  }
+  // Also used to re-read changes made in another tab before deciding on an order.
+  CONDIAL.restore = () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (saved) KEYS.forEach((k) => saved[k] && (CONDIAL[k] = saved[k]));
+    } catch (e) {
+      /* storage unavailable: keep defaults */
+    }
+  };
+  CONDIAL.restore();
   CONDIAL.persist = () => {
     try {
       localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(KEYS.map((k) => [k, CONDIAL[k]]))));

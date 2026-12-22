@@ -140,9 +140,9 @@
                 <p class="mt-1.5 text-sm font-medium">${C.escape(r.summary)}</p>
                 <p class="text-[12px] text-ink-500">${C.escape(p.alias)} · ${C.escape(r.requester)} · hace ${days} ${days === 1 ? 'día' : 'días'}${r.needBy ? ` · lo necesita para el ${C.date(r.needBy)}` : ''}</p>
               </div>
-              <a href="orden-nueva.html?req=${r.code}" class="h-10 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium flex items-center gap-2 shrink-0">
+              ${C.can('orden.generar') ? `<a href="orden-nueva.html?req=${r.code}" class="h-10 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium flex items-center gap-2 shrink-0">
                 <iconify-icon icon="solar:document-add-linear" class="text-lg"></iconify-icon> Cotizar y generar orden
-              </a>
+              </a>` : ''}
             </div>
             <div class="mt-4 rounded-xl bg-ink-50/70 divide-y divide-ink-100 text-[13px]">
               ${pending
@@ -192,7 +192,7 @@
             .map((o) => {
               const p = C.findProject(o.projectId);
               const sup = C.supplier(o.supplierId);
-              const mine = o.status === 'Pendiente de Logística';
+              const action = o.status === 'Pendiente de Logística' && C.can('orden.autorizar') ? 'Autorizar' : o.status === 'Pendiente de Jefe/Gerente' && C.can('orden.validar') ? 'Validar' : '';
               return `
           <tr class="fade-in hover:bg-ink-50/60 ${C.param('created') === o.code ? 'bg-brand-50/50' : ''}">
             <td class="px-5 py-3.5"><a href="orden.html?oc=${o.code}" class="font-mono text-[13px] font-medium hover:text-brand-600">${o.code}</a><p class="text-[11px] text-ink-500">${o.type} · ${o.reqCode}</p></td>
@@ -200,7 +200,7 @@
             <td class="px-5 py-3.5">${C.escape(sup?.name || '—')}</td>
             <td class="px-5 py-3.5 text-right tabular-nums">${C.money(C.orderTotals(o).total)}</td>
             <td class="px-5 py-3.5"><span class="text-[11px] font-medium px-2 py-1 rounded-full whitespace-nowrap ${C.statusStyle(o.status)}">${o.status}</span></td>
-            <td class="px-5 py-3.5 text-right"><a href="orden.html?oc=${o.code}" class="text-[13px] font-medium ${mine ? 'text-brand-600 hover:text-brand-700' : 'text-ink-500 hover:text-ink-900'}">${mine ? 'Autorizar' : 'Ver'}</a></td>
+            <td class="px-5 py-3.5 text-right"><a href="orden.html?oc=${o.code}" class="text-[13px] font-medium ${action ? 'text-brand-600 hover:text-brand-700' : 'text-ink-500 hover:text-ink-900'}">${action || 'Ver'}</a></td>
           </tr>`;
             })
             .join('')

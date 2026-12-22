@@ -27,7 +27,6 @@
         <p id="subtitle" class="mt-1 text-sm text-ink-500"></p>
       </div>
       <div class="flex items-center gap-2">
-        <span class="h-9 px-3 rounded-xl border border-dashed border-ink-300 text-[12px] text-ink-500 flex items-center gap-1.5">Actúas como <b class="font-medium text-ink-800">Finanzas</b> <span class="text-[10px] px-1 rounded bg-ink-100">demo</span></span>
         <a id="order-link" class="h-9 px-3 rounded-xl bg-white border border-ink-200 hover:border-ink-300 text-sm font-medium flex items-center gap-1.5">
           <iconify-icon icon="solar:document-text-linear" class="text-base"></iconify-icon> Ver orden
         </a>
@@ -91,6 +90,7 @@
     const C = window.CONDIAL;
     const $ = (id) => document.getElementById(id);
     C.renderTopbar('finance');
+    C.requirePermission('finanzas.ver');
 
     const order = C.orderByCode(C.param('oc'));
     if (!order) {
@@ -102,7 +102,6 @@
     const account = supplier && order.accountIndex != null ? supplier.accounts[order.accountIndex] : null;
     const totals = C.orderTotals(order);
     const total = C.round2(totals.total);
-    const FIN_USER = 'Carlo Chávez';
     const today = new Date().toISOString().slice(0, 10);
 
     $('skeleton').innerHTML = `<div class="lg:col-span-2 space-y-6">${[3, 5, 3].map((n) => `<div class="card p-6 space-y-3">${C.sk('h-5 w-48')}${Array.from({ length: n }, () => C.sk('h-4 w-full')).join('')}</div>`).join('')}</div>
@@ -111,7 +110,7 @@
     // Every status change appends to the history; nothing is overwritten.
     function move(to, action, comment = '') {
       order.status = to;
-      order.history.push({ stage: 'Finanzas', action, user: FIN_USER, at: new Date().toISOString(), comment });
+      order.history.push({ stage: 'Finanzas', action, user: C.user.name, at: new Date().toISOString(), comment });
       C.persist();
     }
 
@@ -196,6 +195,11 @@
       if (!enabled) {
         panel.innerHTML = `<h2 class="text-base font-semibold tracking-tight">No habilitada para Finanzas</h2>
           <p class="mt-2 text-sm text-ink-600">${order.status === 'Rechazada' ? 'El socio rechazó esta orden; no se paga.' : 'Faltan autorizaciones del flujo. Llegará aquí cuando el socio la apruebe.'}</p>`;
+        return;
+      }
+      if (order.status !== 'Pagada' && !C.can('pago.registrar')) {
+        panel.innerHTML = `<h2 class="text-base font-semibold tracking-tight">Solo consulta</h2>
+          <p class="mt-2 text-sm text-ink-600">La revisión y el pago los registra un usuario de Finanzas.</p>`;
         return;
       }
       ({
@@ -438,7 +442,7 @@
         // Guard against a second registration (another user or tab may have paid it already).
         let stored = null;
         try {
-          stored = JSON.parse(localStorage.getItem('condial.demo.v1') || 'null');
+          stored = JSON.parse(localStorage.getItem(C.storageKey) || 'null');
         } catch (e) {
           stored = null;
         }
@@ -462,7 +466,7 @@
             commission: v.commission,
             voucher,
             notes: v.notes,
-            user: FIN_USER,
+            user: C.user.name,
             at: new Date().toISOString(),
           };
           C.payments.push(payment);

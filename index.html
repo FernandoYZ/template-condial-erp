@@ -108,6 +108,7 @@
     });
     document.getElementById('login-form').addEventListener('submit', (event) => {
       event.preventDefault();
+      localStorage.removeItem('condial.demo.user'); // the demo login is always the first user
       location.href = 'dashboard.html';
     });
   </script>
