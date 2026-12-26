@@ -104,14 +104,15 @@
     throw new Error('missing permission: ' + permission);
   };
   // Orders waiting for the current user.
-  C.myPending = () =>
+  C.myPendingOrders = () =>
     C.orders.filter(
       (o) =>
         (C.can('orden.autorizar') && o.status === 'Pendiente de Logística') ||
         (C.can('orden.validar') && o.status === 'Pendiente de Jefe/Gerente') ||
         (C.can('orden.enviar_link_socio') && o.status === 'Pendiente del socio' && !C.batchOf(o)) ||
         (C.can('pago.registrar') && o.status !== 'Pagada' && C.financeStatuses.includes(o.status))
-    ).length;
+    );
+  C.myPending = () => C.myPendingOrders().length;
 
   // ---------- Partner batches: several orders, one link, one decision per order ----------
   const newLink = () => ({
@@ -252,16 +253,93 @@
   C.dateTime = (iso) =>
     new Date(iso).toLocaleString('es-PE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-  // Toasts: dark surface, icon color tells the type.
-  const TOAST_TYPES = {
-    success: { icon: 'solar:check-circle-bold', color: '#34d399', title: 'Listo' },
-    error: { icon: 'solar:close-circle-bold', color: '#fb7185', title: 'Error' },
-    warning: { icon: 'solar:danger-triangle-bold', color: '#fbbf24', title: 'Atención' },
-    info: { icon: 'solar:info-circle-bold', color: '#fb923c', title: 'Información' },
+  const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Swipe sideways (finger or mouse) to dismiss. Vertical scrolling keeps working: see .swipeable.
+  C.swipeToDismiss = (el, onDismiss) => {
+    let start = null;
+    let dx = 0;
+    let dragging = false;
+    el.classList.add('swipeable');
+
+    const settle = (to, opacity, done) => {
+      el.style.transition = reducedMotion() ? 'none' : 'translate 0.22s ease-out, opacity 0.22s ease-out';
+      el.style.translate = to;
+      el.style.opacity = opacity;
+      setTimeout(() => {
+        if (dragging) return;
+        el.style.transition = '';
+        done?.();
+      }, reducedMotion() ? 0 : 220);
+    };
+
+    el.addEventListener('dragstart', (e) => e.preventDefault());
+    el.addEventListener('pointerdown', (e) => {
+      if (start || !e.isPrimary || e.button !== 0) return;
+      start = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp };
+      dx = 0;
+      dragging = false;
+    });
+    // On window, so the gesture also ends when the pointer is released outside before the drag starts.
+    const move = (e) => {
+      if (!start || e.pointerId !== start.id) return;
+      dx = e.clientX - start.x;
+      if (!dragging) {
+        if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(e.clientY - start.y)) return;
+        dragging = true;
+        el.setPointerCapture(e.pointerId);
+        el.style.transition = 'none';
+      }
+      el.style.translate = `${dx}px 0`;
+      el.style.opacity = String(Math.max(0.2, 1 - Math.abs(dx) / el.offsetWidth));
+    };
+    const end = (e) => {
+      if (!start || e.pointerId !== start.id) return;
+      const speed = Math.abs(dx) / Math.max(1, e.timeStamp - start.at);
+      const dismiss = dragging && e.type === 'pointerup' && (Math.abs(dx) > el.offsetWidth * 0.35 || (speed > 0.5 && Math.abs(dx) > 40));
+      start = null;
+      if (!dragging) return;
+      // The click that follows a drag must not open the link underneath.
+      const swallow = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+      };
+      el.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => el.removeEventListener('click', swallow, { capture: true }), 0);
+      dragging = false;
+      if (dismiss) {
+        stop();
+        settle(`${Math.sign(dx) * 110}% 0`, '0', onDismiss);
+      } else settle('0 0', '1');
+    };
+    const stop = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    return stop;
   };
 
-  C.toast = (type, text, title) => {
-    const cfg = TOAST_TYPES[type] || TOAST_TYPES.info;
+  // Toasts: a dark pill that stretches into a panel and shrinks back before leaving.
+  // Shape, timings and easing adapted from Sileo (https://github.com/hiaaryan/sileo, MIT license)
+  // to plain JS and CSS transitions; see the .toast rules in app.css.
+  // Plain strokes: the badge already draws the circle around them.
+  const glyph = (path) =>
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}" /></svg>`;
+  const CROSS = 'M6 6l12 12M18 6L6 18';
+  const TOAST_TYPES = {
+    success: { icon: 'M5 12.5l4.5 4.5L19 7.5', color: '#34d399', title: 'Listo' },
+    error: { icon: CROSS, color: '#fb7185', title: 'Error' },
+    warning: { icon: 'M12 5v8M12 18.5v.01', color: '#fbbf24', title: 'Atención' },
+    info: { icon: 'M12 5.5v.01M12 11v8', color: '#fb923c', title: 'Información' },
+  };
+  const TOAST = { limit: 3, height: 40, radius: 16, blur: 8, expandAt: 150, collapseAt: 4000, dismissAt: 6000, exit: 600 };
+  let toastSeq = 0;
+
+  const toastStack = () => {
     let stack = document.getElementById('toast-stack');
     if (!stack) {
       stack = document.createElement('div');
@@ -270,19 +348,317 @@
       stack.setAttribute('aria-live', 'polite');
       document.body.appendChild(stack);
     }
+    return stack;
+  };
+
+  C.toast = (type, text, title) => {
+    const cfg = TOAST_TYPES[type] || TOAST_TYPES.info;
+    const isError = cfg === TOAST_TYPES.error;
+    const heading = title || cfg.title;
+    const stack = toastStack();
+    const live = () => [...stack.children].filter((t) => !t.classList.contains('leaving'));
+
+    // Errors stay until closed, so a repeated one updates the text instead of piling up.
+    const key = isError ? heading : '';
+    const repeated = isError && live().find((t) => t.dataset.key === key);
+    if (repeated) return repeated.update(text);
+
+    const filterId = `toast-goo-${++toastSeq}`;
     const el = document.createElement('div');
     el.className = 'toast';
-    el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    el.dataset.key = key;
+    el.setAttribute('role', isError ? 'alert' : 'status');
+    el.style.setProperty('--tone', cfg.color);
     el.innerHTML = `
-      <iconify-icon icon="${cfg.icon}" style="color:${cfg.color}" class="text-lg shrink-0 mt-px"></iconify-icon>
-      <div><p class="toast-title">${C.escape(title || cfg.title)}</p><p class="toast-text">${C.escape(text)}</p></div>`;
+      <svg class="toast-shape" aria-hidden="true">
+        <filter id="${filterId}" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="${TOAST.blur}" result="blur" />
+          <feColorMatrix in="blur" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -10" result="goo" />
+          <feComposite in="SourceGraphic" in2="goo" operator="atop" />
+        </filter>
+        <g filter="url(#${filterId})">
+          <rect class="toast-pill" rx="${TOAST.radius}" />
+          <rect class="toast-panel" y="${TOAST.height}" rx="${TOAST.radius}" />
+        </g>
+      </svg>
+      <div class="toast-head">
+        <span class="toast-badge">${glyph(cfg.icon)}</span>
+        <p class="toast-title">${C.escape(heading)}</p>
+        <button type="button" class="toast-close" aria-label="Cerrar aviso">${glyph(CROSS)}</button>
+      </div>
+      <p class="toast-text"></p>`;
     stack.appendChild(el);
-    while (stack.children.length > 3) stack.firstElementChild.remove();
-    requestAnimationFrame(() => el.classList.add('show'));
-    setTimeout(() => {
-      el.classList.remove('show');
-      setTimeout(() => el.remove(), 300);
-    }, type === 'error' ? 4500 : 3000);
+
+    const body = el.querySelector('.toast-text');
+    const filter = el.querySelector('filter');
+    const width = el.offsetWidth;
+    const pillWidth = Math.min(width, el.querySelector('.toast-head').offsetWidth);
+    el.style.setProperty('--pill-w', `${pillWidth}px`);
+    el.style.setProperty('--pill-x', `${(width - pillWidth) / 2}px`);
+    el.update = (next) => {
+      body.textContent = next;
+      const panelHeight = Math.max(50, body.offsetHeight);
+      const margin = TOAST.blur * 2;
+      el.style.setProperty('--panel-h', `${panelHeight}px`);
+      // A fixed region, so the filter area does not change while the shape moves.
+      Object.entries({ x: -margin, y: -margin, width: width + margin * 2, height: TOAST.height + panelHeight + margin * 3 }).forEach(([k, v]) =>
+        filter.setAttribute(k, v)
+      );
+    };
+    el.update(text);
+
+    const bornAt = performance.now();
+    let timers = [];
+    const after = (ms, fn) => timers.push(setTimeout(fn, ms));
+    const clear = () => {
+      timers.forEach(clearTimeout);
+      timers = [];
+    };
+    const setOpen = (open) => el.classList.toggle('open', open);
+    // Shrinks back to the pill while it fades, and gives its place back to the other toasts.
+    el.dismiss = () => {
+      if (el.classList.contains('leaving')) return;
+      clear();
+      stopSwipe();
+      setOpen(false);
+      el.classList.add('leaving');
+      setTimeout(() => el.remove(), reducedMotion() ? 0 : TOAST.exit);
+    };
+    const stopSwipe = C.swipeToDismiss(el, el.dismiss);
+    el.querySelector('.toast-close').addEventListener('click', el.dismiss);
+
+    // Errors wait for the user. The rest shrink and leave, unless someone is reading them.
+    const schedule = (collapseAt, dismissAt) => {
+      if (isError) return;
+      after(collapseAt, () => setOpen(false));
+      after(dismissAt, el.dismiss);
+    };
+    const hold = () => {
+      if (el.classList.contains('leaving')) return;
+      clear();
+      setOpen(true);
+    };
+    const release = () => {
+      if (el.classList.contains('leaving') || el.matches(':hover') || el.contains(document.activeElement)) return;
+      clear();
+      // Never less than the time it had left, in case the pointer only brushed it.
+      const age = performance.now() - bornAt;
+      schedule(Math.max(1000, TOAST.collapseAt - age), Math.max(2500, TOAST.dismissAt - age));
+    };
+    el.addEventListener('pointerenter', hold);
+    el.addEventListener('pointerleave', release);
+    el.addEventListener('focusin', hold);
+    el.addEventListener('focusout', () => setTimeout(release, 0));
+
+    // Errors never make room for other toasts: only their user closes them.
+    const extra = live().length - TOAST.limit;
+    if (extra > 0) live().filter((t) => t !== el && !t.dataset.key).slice(0, extra).forEach((t) => t.dismiss());
+
+    el.getBoundingClientRect(); // commit the starting state, so the entrance animates
+    el.classList.add('ready');
+    after(TOAST.expandAt, () => setOpen(true));
+    schedule(TOAST.collapseAt, TOAST.dismissAt);
+  };
+
+  // Right-side drawer shared by every page. `body` and `footer` are trusted HTML.
+  // Any [data-close] element inside closes it, and so do Escape and the overlay.
+  C.createDrawer = ({ id, title = '', body = '', footer = '', width = 'max-w-xl', onClose }) => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div id="${id}" class="fixed inset-0 z-50 hidden" aria-hidden="true">
+        <div data-close id="${id}-overlay" class="absolute inset-0 bg-ink-900/20 backdrop-blur-[2px] transition-opacity opacity-0"></div>
+        <aside id="${id}-panel" role="dialog" aria-modal="true" aria-labelledby="${id}-title" tabindex="-1" class="absolute right-0 top-0 h-full w-full ${width} bg-white shadow-lift flex flex-col outline-none translate-x-full transition-transform duration-300 motion-reduce:transition-none">
+          <header class="flex items-center justify-between px-6 h-16 border-b border-ink-100 shrink-0">
+            <h2 id="${id}-title" class="text-base font-semibold tracking-tight">${C.escape(title)}</h2>
+            <button type="button" data-close class="size-9 grid place-items-center rounded-xl hover:bg-ink-50 text-ink-500" aria-label="Cerrar"><iconify-icon icon="solar:close-circle-linear" class="text-xl"></iconify-icon></button>
+          </header>
+          ${body}
+          ${footer ? `<footer class="flex items-center justify-between gap-3 px-6 py-4 border-t border-ink-100 shrink-0">${footer}</footer>` : ''}
+        </aside>
+      </div>`
+    );
+    const root = document.getElementById(id);
+    const overlay = document.getElementById(`${id}-overlay`);
+    const panel = document.getElementById(`${id}-panel`);
+    let isOpen = false;
+    let hideTimer = null;
+    let opener = null;
+
+    const drawer = {
+      root,
+      panel,
+      get isOpen() {
+        return isOpen;
+      },
+      open(nextTitle) {
+        if (nextTitle) document.getElementById(`${id}-title`).textContent = nextTitle;
+        if (!isOpen) opener = document.activeElement;
+        isOpen = true;
+        clearTimeout(hideTimer);
+        root.classList.remove('hidden');
+        root.setAttribute('aria-hidden', 'false');
+        requestAnimationFrame(() => {
+          if (!isOpen) return;
+          overlay.classList.remove('opacity-0');
+          panel.classList.remove('translate-x-full');
+        });
+        panel.focus({ preventScroll: true });
+      },
+      close() {
+        if (!isOpen) return;
+        isOpen = false;
+        overlay.classList.add('opacity-0');
+        panel.classList.add('translate-x-full');
+        if (opener?.isConnected) opener.focus({ preventScroll: true });
+        hideTimer = setTimeout(() => {
+          root.classList.add('hidden');
+          root.setAttribute('aria-hidden', 'true');
+        }, 300);
+        onClose?.();
+      },
+    };
+    root.addEventListener('click', (e) => {
+      if (e.target.closest('[data-close]')) drawer.close();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (!isOpen) return;
+      if (e.key === 'Escape') return drawer.close();
+      if (e.key !== 'Tab') return;
+      // Keep the keyboard inside the dialog, but let it reach the toasts above it.
+      if (document.activeElement?.closest('.toast')) return;
+      const items = [...panel.querySelectorAll('a[href], button, input, select, textarea')].filter((x) => !x.disabled && x.offsetParent);
+      const first = items[0];
+      const last = items[items.length - 1];
+      const at = document.activeElement;
+      if (e.shiftKey && (at === first || at === panel)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && at === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
+    return drawer;
+  };
+
+  // ---------- Notifications ----------
+  // One per order waiting for the current user. Dismissing hides the notice, never the task: the
+  // order stays in its tray and in the pending count. A new event on the order notifies again.
+  const readDismissed = () => {
+    try {
+      return JSON.parse(localStorage.getItem(C.dismissedKey) || '{}');
+    } catch (e) {
+      return {};
+    }
+  };
+  const writeDismissed = (ids) => {
+    try {
+      localStorage.setItem(C.dismissedKey, JSON.stringify({ ...readDismissed(), [C.user.id]: ids }));
+    } catch (e) {
+      /* storage unavailable: the notice comes back on the next page */
+    }
+  };
+  const NOTICE_BY_STATUS = {
+    'Pendiente de Logística': { title: 'Orden por autorizar', icon: 'solar:clipboard-check-linear' },
+    'Pendiente de Jefe/Gerente': { title: 'Orden por validar', icon: 'solar:check-read-linear' },
+    'Pendiente del socio': { title: 'Orden por enviar al socio', icon: 'solar:plain-linear' },
+    'Aprobada por socio': { title: 'Orden por revisar', icon: 'solar:bill-list-linear' },
+    'En revisión de Finanzas': { title: 'Revisión en curso', icon: 'solar:bill-list-linear' },
+    'Observada por Finanzas': { title: 'Orden observada', icon: 'solar:danger-triangle-linear' },
+    'Pendiente de pago': { title: 'Orden por pagar', icon: 'solar:wallet-money-linear' },
+  };
+  C.notifications = () =>
+    C.myPendingOrders()
+      .map((order) => {
+        const at = order.history[order.history.length - 1]?.at || order.date;
+        return {
+          id: `${order.code}|${order.status}|${at}`,
+          at,
+          order,
+          ...(NOTICE_BY_STATUS[order.status] || { title: order.status, icon: 'solar:bell-linear' }),
+          href: `${C.can('pago.registrar') ? 'expediente' : 'orden'}.html?oc=${encodeURIComponent(order.code)}`,
+        };
+      })
+      .sort((a, b) => String(b.at).localeCompare(String(a.at)));
+
+  let noticesDrawer = null;
+  let noticeCleanups = [];
+  const renderNotices = () => {
+    // Listeners of the replaced list must not outlive it.
+    noticeCleanups.forEach((stop) => stop());
+    noticeCleanups = [];
+    const all = C.notifications();
+    const known = new Set(all.map((n) => n.id));
+    const dismissed = (readDismissed()[C.user.id] || []).filter((id) => known.has(id));
+    const visible = all.filter((n) => !dismissed.includes(n.id));
+    const list = document.getElementById('notices-list');
+    list.innerHTML = visible.length
+      ? visible
+          .map(
+            (n) => `
+        <li class="notice" data-notice="${C.escape(n.id)}">
+          <a href="${n.href}" class="flex items-start gap-3 p-4 pr-12 rounded-2xl">
+            <span class="grid place-items-center size-10 rounded-xl shrink-0 ${C.statusStyle(n.order.status)}"><iconify-icon icon="${n.icon}" class="text-xl"></iconify-icon></span>
+            <span class="min-w-0">
+              <span class="block text-sm font-medium">${C.escape(n.title)}</span>
+              <span class="block text-[13px] text-ink-600 truncate"><span class="font-mono">${C.escape(n.order.code)}</span> · ${C.escape(C.supplier(n.order.supplierId)?.name || 'Sin proveedor')}</span>
+              <span class="block mt-0.5 text-[12px] text-ink-500">${C.money(C.orderTotals(n.order).total)} · ${C.dateTime(n.at)}</span>
+            </span>
+          </a>
+          <button type="button" data-dismiss class="absolute right-2 top-2 size-9 grid place-items-center rounded-xl text-ink-400 hover:text-ink-900 hover:bg-ink-50" aria-label="Descartar aviso de ${C.escape(n.order.code)}"><iconify-icon icon="solar:close-circle-linear" class="text-lg"></iconify-icon></button>
+        </li>`
+          )
+          .join('')
+      : `<li class="py-16 text-center">
+          <iconify-icon icon="solar:bell-off-linear" class="text-3xl text-ink-300"></iconify-icon>
+          <p class="mt-2 text-sm font-medium">No tienes avisos</p>
+          ${all.length ? '<p class="mt-1 text-[13px] text-ink-500">Descartaste los avisos, pero las órdenes siguen pendientes.</p>' : ''}
+        </li>`;
+    document.getElementById('notices-count').textContent = all.length
+      ? `${all.length} ${all.length === 1 ? 'orden' : 'órdenes'} por atender`
+      : 'No tienes órdenes por atender';
+    document.getElementById('notices-hint').classList.toggle('hidden', !visible.length);
+    const restore = document.getElementById('notices-restore');
+    restore.classList.toggle('hidden', !dismissed.length);
+    restore.textContent = `Mostrar descartados (${dismissed.length})`;
+    document.getElementById('bell-dot')?.classList.toggle('hidden', !all.length);
+
+    list.querySelectorAll('[data-notice]').forEach((item) => {
+      const dismiss = () => {
+        const index = [...list.children].indexOf(item);
+        const hadFocus = item.contains(document.activeElement);
+        writeDismissed([...dismissed, item.dataset.notice]);
+        renderNotices();
+        if (!hadFocus) return;
+        const buttons = list.querySelectorAll('[data-dismiss]');
+        (buttons[Math.min(index, buttons.length - 1)] || noticesDrawer.panel).focus();
+      };
+      noticeCleanups.push(C.swipeToDismiss(item, dismiss));
+      item.querySelector('[data-dismiss]').addEventListener('click', dismiss);
+    });
+  };
+
+  C.openNotifications = () => {
+    if (!noticesDrawer) {
+      noticesDrawer = C.createDrawer({
+        id: 'notices',
+        title: 'Notificaciones',
+        width: 'max-w-md',
+        body: `<div class="flex-1 overflow-y-auto overflow-x-hidden scroll-thin px-4 py-4">
+            <p id="notices-hint" class="px-2 pb-3 text-[12px] text-ink-500">Desliza un aviso para descartarlo. La orden seguirá pendiente.</p>
+            <ul id="notices-list" class="space-y-2"></ul>
+          </div>`,
+        footer: `<p id="notices-count" class="text-[13px] text-ink-600" aria-live="polite"></p>
+          <button type="button" id="notices-restore" class="text-[13px] font-medium text-brand-600 hover:text-brand-700"></button>`,
+      });
+      document.getElementById('notices-restore').addEventListener('click', () => {
+        writeDismissed([]);
+        renderNotices();
+        noticesDrawer.panel.focus();
+      });
+    }
+    renderNotices();
+    noticesDrawer.open();
   };
 
   // Skeleton building blocks.
@@ -346,9 +722,9 @@
                     </a>`
                   : ''
               }
-              <button class="relative grid place-items-center size-9 rounded-xl hover:bg-ink-900/[.04] text-ink-600" aria-label="Notificaciones" onclick="CONDIAL.toast('info', '${waiting ? `Tienes ${waiting} ${waiting === 1 ? 'orden' : 'órdenes'} por atender.` : 'No tienes órdenes por atender.'}', 'Notificaciones')">
+              <button type="button" class="relative grid place-items-center size-9 rounded-xl hover:bg-ink-900/[.04] text-ink-600" aria-label="Notificaciones" aria-haspopup="dialog" onclick="CONDIAL.openNotifications()">
                 <iconify-icon icon="solar:bell-linear" class="text-xl"></iconify-icon>
-                ${waiting ? '<span class="absolute top-2 right-2 size-2 rounded-full bg-brand-500 ring-2 ring-white"></span>' : ''}
+                <span id="bell-dot" class="absolute top-2 right-2 size-2 rounded-full bg-brand-500 ring-2 ring-white ${waiting ? '' : 'hidden'}"></span>
               </button>
               <div class="flex items-center gap-2.5 pl-2 ml-1 border-l border-ink-200">
                 <span class="relative flex items-center gap-2.5 rounded-xl focus-within:ring-2 focus-within:ring-brand-500" title="Solo para la demo: cambia de usuario para recorrer el flujo">

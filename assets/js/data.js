@@ -783,6 +783,8 @@ CONDIAL.partnerBatches = [];
 // Demo persistence: Administración writes here so other pages see the changes.
 (function () {
   const KEY = (CONDIAL.storageKey = 'condial.demo.v3');
+  // Notices each user dismissed; kept apart because it is not order data.
+  CONDIAL.dismissedKey = 'condial.demo.dismissed';
   const KEYS = ['suppliers', 'products', 'pendingProducts', 'requests', 'orders', 'payments', 'partnerBatches'];
   // Also used to re-read changes made in another tab before deciding on an order.
   CONDIAL.restore = () => {
@@ -804,6 +806,7 @@ CONDIAL.partnerBatches = [];
   CONDIAL.resetDemo = () => {
     try {
       localStorage.removeItem(KEY);
+      localStorage.removeItem(CONDIAL.dismissedKey);
     } catch (e) {
       /* ignore */
     }

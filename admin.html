@@ -109,25 +109,6 @@
     </section>
   </main>
 
-  <!-- Drawer -->
-  <div id="drawer" class="fixed inset-0 z-50 hidden" aria-hidden="true">
-    <div data-close class="absolute inset-0 bg-ink-900/20 backdrop-blur-[2px] transition-opacity opacity-0" id="drawer-overlay"></div>
-    <aside id="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawer-title" class="absolute right-0 top-0 h-full w-full max-w-xl bg-white shadow-lift flex flex-col translate-x-full transition-transform duration-300">
-      <header class="flex items-center justify-between px-6 h-16 border-b border-ink-100 shrink-0">
-        <h2 id="drawer-title" class="text-base font-semibold tracking-tight"></h2>
-        <button data-close class="size-9 grid place-items-center rounded-xl hover:bg-ink-50 text-ink-500" aria-label="Cerrar"><iconify-icon icon="solar:close-circle-linear" class="text-xl"></iconify-icon></button>
-      </header>
-      <form id="drawer-form" class="flex-1 overflow-y-auto scroll-thin px-6 py-6 space-y-5" novalidate></form>
-      <footer class="flex items-center justify-between gap-3 px-6 py-4 border-t border-ink-100 shrink-0">
-        <p id="drawer-hint" class="text-[12px] text-ink-500"></p>
-        <div class="flex gap-2">
-          <button type="button" data-close class="h-10 px-4 rounded-xl border border-ink-200 hover:border-ink-300 text-sm font-medium">Cancelar</button>
-          <button type="submit" form="drawer-form" id="drawer-save" class="h-10 px-5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium">Guardar</button>
-        </div>
-      </footer>
-    </aside>
-  </div>
-
   <script src="assets/js/data.js"></script>
   <script src="assets/js/app.js"></script>
   <script>
@@ -235,29 +216,25 @@
     // ---------- Drawer ----------
     let drawerState = null; // { kind, validate(), save() }
 
+    const drawer = C.createDrawer({
+      id: 'drawer',
+      body: '<form id="drawer-form" class="flex-1 overflow-y-auto scroll-thin px-6 py-6 space-y-5" novalidate></form>',
+      footer: `<p id="drawer-hint" class="text-[12px] text-ink-500"></p>
+        <div class="flex gap-2">
+          <button type="button" data-close class="h-10 px-4 rounded-xl border border-ink-200 hover:border-ink-300 text-sm font-medium">Cancelar</button>
+          <button type="submit" form="drawer-form" id="drawer-save" class="h-10 px-5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-medium">Guardar</button>
+        </div>`,
+      onClose: () => (drawerState = null),
+    });
+    const closeDrawer = drawer.close;
+
     function openDrawer(title, html, controller) {
-      $('drawer-title').textContent = title;
       $('drawer-form').innerHTML = html;
       drawerState = controller;
-      $('drawer').classList.remove('hidden');
-      $('drawer').setAttribute('aria-hidden', 'false');
-      requestAnimationFrame(() => {
-        $('drawer-overlay').classList.remove('opacity-0');
-        $('drawer-panel').classList.remove('translate-x-full');
-      });
+      drawer.open(title);
       controller.mount?.();
       refreshDrawer();
       setTimeout(() => $('drawer-form').querySelector('input:not([type=hidden])')?.focus(), 250);
-    }
-
-    function closeDrawer() {
-      $('drawer-overlay').classList.add('opacity-0');
-      $('drawer-panel').classList.add('translate-x-full');
-      setTimeout(() => {
-        $('drawer').classList.add('hidden');
-        $('drawer').setAttribute('aria-hidden', 'true');
-      }, 300);
-      drawerState = null;
     }
 
     function refreshDrawer() {
@@ -274,12 +251,6 @@
       return result;
     }
 
-    $('drawer').addEventListener('click', (e) => {
-      if (e.target.closest('[data-close]')) closeDrawer();
-    });
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && drawerState) closeDrawer();
-    });
     $('drawer-form').addEventListener('input', () => refreshDrawer());
     $('drawer-form').addEventListener('change', () => refreshDrawer());
     $('drawer-form').addEventListener('submit', (e) => {

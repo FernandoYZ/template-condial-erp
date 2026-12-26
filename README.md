@@ -60,6 +60,17 @@ Pages show skeletons while a fake request resolves (~0.7–1.1 s), to preview ho
 HTMX server round-trips. Add `?latency=<ms>` to any page to change it (`?latency=0` disables it, `?latency=3000` slows it down).
 Page navigations use cross-document View Transitions (Chrome, Edge, Safari 18.2+).
 
+## Notifications and toasts
+
+- The bell opens a drawer with one notice per order waiting for the current user; each one links to its order.
+- Notices and toasts are dismissed by swiping sideways (finger or mouse) or with their close button.
+  Dismissing hides the notice, never the task: the order stays in its tray and in the pending count, and it
+  notifies again when something new happens to it. Dismissed notices can be shown again from the drawer.
+- `CONDIAL.toast(type, text, title)` is a plain JS and CSS port of the shape, timings and easing of
+  [Sileo](https://github.com/hiaaryan/sileo) (MIT license); the React library itself is not a dependency.
+  Errors stay until the user closes them. With reduced motion enabled, toasts do not animate.
+- `CONDIAL.createDrawer()` is the shared side panel, also used by the supplier and product forms.
+
 ## Data
 
 `assets/js/data.js` holds mock data shaped after the legacy tables (`proyectos`, `list_pi`,
